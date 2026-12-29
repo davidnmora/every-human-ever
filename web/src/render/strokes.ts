@@ -172,6 +172,7 @@ export class Dots {
         varying vec2 vAt;
         varying float vFemale;
         varying float vRim;
+        uniform float uUntil;
         void main() {
           vec4 view = viewMatrix * vec4(stand(aAt.xyz), 1.0);
           float unit = uPixel * -view.z;
@@ -182,7 +183,7 @@ export class Dots {
           vColour = aLook.rgb;
           vAt = position.xy;
           vFemale = aLook.w;
-          gl_Position = projectionMatrix * view;
+          gl_Position = aAt.y < uUntil ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * view;
         }
       `,
       fragmentShader: /* glsl */ `

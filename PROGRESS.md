@@ -1,8 +1,8 @@
 # Progress
 
-**Next:** David reacts to the map tree and the family tree, and picks the lead. Then window 5, phases 8-9 (choose the lead, recording mode).
+**Next:** David reacts to the family tree's story (its words, order and pace) and to the map tree, and picks the lead. Then window 5, phases 8-9 (choose the lead, recording mode).
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (`#person=continent.period.number`, `#view=overlap` or `eve`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..12`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -16,8 +16,12 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28, phase 5: the river, `web/river/index.html`, `web/src/pages/river/`, `web/src/render/threads.ts`. Both pages link to each other.
 - 2026-12-28, phase 6: the map tree, `web/tree/index.html`, `web/src/pages/tree/`, `web/src/model/tree.ts` (columns between steps, early routes), `web/src/render/trunk.ts`. The cut face is drawn by the hexagon map's own `HexField`; a test checks that the tree's coast at each cut is the map's.
 - 2026-12-28, phase 7: the family tree, `web/family/index.html`, `web/src/pages/family/` (a worker finds the relatives), `web/src/model/families.ts` (parents and children), `places.ts`, `lines.ts`, `web/src/render/strokes.ts`. `web/scripts/lines.ts` saves everyone's mother lines (part of `make data`, half a minute).
+- 2026-12-28, window 4 again, after David's feedback: the family page opens as a guided story in 12 steps (`web/src/pages/family/story.ts` has the words and shots). The free view is behind "Skip the story" and at the end; "Tell the story" leads back.
 
 ## Decisions
+- Family story: Priyanka (India) and Reza (Iran) are real simulated people, each the one who stands for a hexagon in `lines.bin`, so their threads are among everyone's. If `lines.ts` or the people change, choose them again; `web/src/model/story.test.ts` fails if they no longer fit the words. All numbers in the text come from the data.
+- Family story: how trees become lines is said outright: a tree doubles, it cannot double forever, so keep one thread per person (mothers only), two threads meet, then one thread per hexagon. The end is a close-up of Eve drawn like the first picture of Priyanka, with the two daughters through whom everyone descends.
+- Family story: a picture is a `Shot`, and the page draws any mix of two. Zooms keep a point in place (`blend`). `window.tree.still(step, t)` draws any moment, for checks and for the recording mode.
 - One public repo, several pages, deployed to GitHub Pages.
 - Prototype all three 3D shapes: map tree, river, family tree. Choose the lead after seeing them.
 - Website first; recording mode afterwards.
@@ -62,4 +66,5 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Map tree: Africa's trunk narrows sharply just before 10,000 BC, where our early curve meets the source's low figure. It ran at 60 frames a second in headless Chrome on the Mac, also with the processor slowed four times; no real phone was tried.
 - River speed was only measured in headless Chrome on the Mac (60 frames a second, also with the processor slowed four times), not on a phone.
 - Family tree: a man's children take 1 to 2 seconds to find in recent centuries ("Looking for children"). Brothers and sisters are those of the same mother; half-siblings through the father are not shown. How often people moved is a guess, and it sets how soon ancestors repeat. 60 frames a second in headless Chrome on the Mac; no real phone was tried.
+- Family story: frame rate not measured (the Mac's display was asleep, which stops animation frames in headless Chrome). The still pictures were checked on desktop and on an emulated phone.
 - Phone performance was only tested in an emulated phone with a slowed processor, not on a real one.

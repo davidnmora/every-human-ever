@@ -63,3 +63,49 @@
   #options { display: none; }
   #card { top: 40px; bottom: auto; padding: 10px 14px; }
 }
+
+/* ---- The story ---- */
+
+#story, #tale { display: none; }
+#story-open { padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+.story #story, .story #tale { display: block; }
+.story :is(footer, #facts, #veil, #caption, #card) { display: none; }
+.story #family { cursor: default; }
+.story header { display: block; top: max(12px, env(safe-area-inset-top)); width: clamp(290px, 28vw, 410px); }
+.story #year { margin-top: clamp(20px, 9vh, 90px); min-width: 0; white-space: normal; font-size: clamp(38px, 4vw, 60px); line-height: 0.96; hyphens: manual; }
+#tale { margin-top: 18px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.42; text-wrap: pretty; }
+#tale b { font-weight: 680; }
+#tale .note { margin-top: 12px; font-size: 14px; }
+#tale .left { margin-top: 14px; font-variant-numeric: tabular-nums; }
+#tale .left strong { font-size: 1.7em; font-weight: 740; font-stretch: 112%; letter-spacing: -0.02em; }
+#story { position: fixed; z-index: 1; left: var(--edge); bottom: max(26px, env(safe-area-inset-bottom)); width: clamp(290px, 28vw, 410px); }
+#beads { display: flex; margin: 0 -3px 12px; }
+#beads button { flex: 1; height: 24px; padding: 0 3px; }
+#beads button::before { content: ''; display: block; height: 4px; border-radius: 2px; background: var(--line); }
+#beads button:hover::before { background: var(--quiet); }
+#beads button[aria-current='true']::before { background: var(--ink); }
+#turns { display: flex; align-items: center; gap: 8px; }
+#next, #back { padding: 11px 22px; border-radius: 4px; font-weight: 600; white-space: nowrap; }
+#next { background: var(--ink); color: var(--ground); }
+#back { box-shadow: inset 0 0 0 1px var(--quiet); }
+#back:disabled { opacity: 0.35; cursor: default; }
+#skip { margin-left: auto; padding: 11px 0; font-size: 13px; color: var(--quiet); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .story header { width: auto; right: var(--edge); }
+  .story h1 { display: none; }
+  .story #year { margin-top: 30px; font-size: 32px; }
+  #tale { margin-top: 8px; font-size: 15px; line-height: 1.36; }
+  #tale .note { margin-top: 6px; font-size: 13px; }
+  #tale .left { margin-top: 4px; }
+  #story { right: var(--edge); width: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
+  #beads { margin-bottom: 4px; }
+}
+/* The words and links stay readable where the picture passes behind them. */
+.story #veil {
+  display: block; inset: 0; height: auto !important;
+  background: linear-gradient(var(--ground) 38px, transparent 62px), linear-gradient(90deg, var(--ground) 27vw, transparent 35vw);
+}
+@media (max-width: 760px) {
+  .story #veil { background: linear-gradient(var(--ground) 268px, transparent 300px), linear-gradient(0deg, var(--ground) 84px, transparent 104px); }
+}

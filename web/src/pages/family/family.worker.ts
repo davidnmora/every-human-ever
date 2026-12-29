@@ -13,13 +13,16 @@ export type Question =
   /** Everything about the person in the middle. `most` limits the size of a generation. */
   | { ask: 'root'; id: Id; most: number }
   /** Where someone else's mother line meets that of the person in the middle. */
-  | { ask: 'meet'; id: Id; root: Id };
+  | { ask: 'meet'; id: Id; root: Id }
+  /** Eve's own family: her mother, and her daughters on the mother lines of some people. */
+  | { ask: 'eve'; eve: Id; from: Id[] };
 export type Answer =
   | { got: 'line'; root: Id; line: Someone[]; places: [number, number][] }
   | { got: 'row'; root: Id; row: number; data: Row; last: boolean }
   | { got: 'siblings'; root: Id; siblings: Someone[] }
   | { got: 'children'; root: Id; children: Someone[]; partner: Someone | null; shared: boolean[] }
-  | { got: 'meet'; root: Id; id: Id; line: Someone[]; places: [number, number][]; at: number; ofRoot: number };
+  | { got: 'meet'; root: Id; id: Id; line: Someone[]; places: [number, number][]; at: number; ofRoot: number }
+  | { got: 'eve'; root: Id; mother: Someone | null; daughters: Someone[] };
 
 let families: Families;
 let places: Places;
@@ -111,6 +114,13 @@ addEventListener('message', ({ data }: MessageEvent<Start | Question>) => {
     places = new Places(data.population, data.layout, new Countries(data.population, westToEast(data.layout)));
   } else if (data.ask === 'root') {
     void root(data.id, data.most);
+  } else if (data.ask === 'eve') {
+    const mother = families.mother(data.eve);
+    const daughters = data.from.map((id) => {
+      const line = families.motherLine(id);
+      return know(line[line.findIndex((p) => same(p, data.eve)) - 1]);
+    });
+    say({ got: 'eve', root: data.eve, mother: mother && know(mother), daughters });
   } else {
     const mine = new Map(families.motherLine(data.root).map((id, i) => [families.key(id), i]));
     const line = families.motherLine(data.id).map(know);

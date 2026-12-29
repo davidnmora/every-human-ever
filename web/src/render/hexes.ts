@@ -59,6 +59,8 @@ const vertexShader = /* glsl */ `
 `;
 
 const fragmentShader = /* glsl */ `
+  uniform vec3 uGround;
+  uniform float uStrength;
   varying vec3 vColour;
   varying vec3 vEmpty;
   varying vec2 vAt;
@@ -69,7 +71,7 @@ const fragmentShader = /* glsl */ `
     vec2 p = abs(vAt);
     float out1 = max(p.x, 0.5 * p.x + 0.8660254 * p.y) / 0.8660254;
     bool empty = vAt.y > vLevel && out1 < vEdge;
-    gl_FragColor = vec4(empty ? vEmpty : vColour, 1.0);
+    gl_FragColor = vec4(mix(uGround, empty ? vEmpty : vColour, uStrength), 1.0);
   }
 `;
 
@@ -146,6 +148,7 @@ export class HexField {
         uFocus: { value: this.focusTexture },
         uGround: { value: GROUND },
         uInk: { value: INK },
+        uStrength: { value: 1 },
       },
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
@@ -153,9 +156,14 @@ export class HexField {
     this.setFocus(null);
   }
 
-  /** Fade every country that is not in the set. Null brings all of them back. */
-  setFocus(countries: ReadonlySet<number> | null) {
-    for (let c = 0; c < 256; c++) this.focus.fill(!countries || countries.has(c) ? 255 : 0, c * 4, c * 4 + 4);
+  /** 0: gone, 1: at full strength. */
+  set strength(value: number) {
+    this.material.uniforms.uStrength.value = value;
+  }
+
+  /** Fade every country that is not in the set, all the way or in part. Null brings all of them back. */
+  setFocus(countries: ReadonlySet<number> | null, amount = 1) {
+    for (let c = 0; c < 256; c++) this.focus.fill(!countries || countries.has(c) ? 255 : Math.round(255 * (1 - amount)), c * 4, c * 4 + 4);
     this.focusTexture.needsUpdate = true;
   }
 
