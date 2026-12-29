@@ -30,7 +30,7 @@ export type Shot = {
   thread: number;
   pair: number;
   face: number;
-  /** How much the countries other than India fade. */
+  /** How much the countries that the step is not about fade. */
   focus: number;
   ring: number;
   world: number;
@@ -40,13 +40,15 @@ export type Shot = {
   tip: number;
   cursor: number;
 };
-export type Step = { shot: Shot; seconds: number; title: string; text: string; note?: string };
+export type Step = { shot: Shot; seconds: number; text: string; note?: string };
 
 /** What the words and shots depend on. Some of it is only known when the relatives have been found. */
 export type Facts = {
   aspect: number;
   world: Box;
   india: Box;
+  /** India and Iran together. */
+  both: Box;
   home: [number, number];
   evePlace: [number, number];
   born: number;
@@ -61,6 +63,8 @@ export type Facts = {
   mothers: number;
   /** When and how many mothers back the second thread meets the first. */
   meet: { year: number; back: number };
+  /** When Reza was born. */
+  strangerBorn: number;
   folded: { places: number; female: boolean } | null;
   crossing: { back: number; needed: number; alive: number };
   threads: number;
@@ -92,8 +96,9 @@ const count = (n: number) => Math.round(n).toLocaleString('en-US');
 const near = (year: number, grain: number) => yearLabel(Math.round(year / grain) * grain);
 const billions = (n: number) => `${n.toFixed(1)} billion`;
 
-export const CLIMB = 10;
-export const LAST = 11;
+export const STRANGER = 8;
+export const CLIMB = 11;
+export const LAST = 12;
 
 export function script(f: Facts): Step[] {
   const [homeX, homeY] = f.home;
@@ -125,59 +130,52 @@ export function script(f: Facts): Step[] {
   return [
     {
       shot: { ...close, ...tree(1, 9), map: fit(f.india, 9) }, seconds: 2,
-      title: 'Priyanka',
-      text: `This is a woman in India. Let’s call her Priyanka. She was born in ${Math.round(f.born)}. Both her parents are alive, she has ${siblings}, and she has ${several(f.family.children, 'child', 'children')}.`,
+      text: `This is <b>Priyanka</b>, a woman in India. She was born in ${Math.round(f.born)}. She has two living parents, ${siblings}, and <b>${several(f.family.children, 'child', 'children')}</b>.`,
       note: 'She is simulated, like everyone on this page.',
     },
     {
       shot: { ...above, x: f.india.x, y: f.india.y, map: fit(f.india, 0.84), focus: 1 }, seconds: 3.2,
-      title: words(f.indians),
-      text: `The ${inWords(f.family.all)} of them are among the ${words(f.indians)} people of India, more than in any other country. Here <b>every hexagon is one million people</b>. The outlined one is Priyanka’s: her, and 999,999 others.`,
+      text: `Her family of ${inWords(f.family.all)} is part of the <b>${words(f.indians)} people in India</b>. Every hexagon is <b>one million people</b>. The outlined one is Priyanka’s.`,
     },
     {
       shot: { ...above, x: f.world.x, y: f.world.y, map: fit(f.world, 0.95) }, seconds: 2.6,
-      title: billions(f.humans / 1e9),
-      text: `That is how many people are on the whole map: everyone alive today. And here is the mind-boggling part. <b>Every single one of them has the same great-great-…-grandmother.</b>`,
+      text: `The whole map is everyone alive today: <b>${billions(f.humans / 1e9)} people</b>. Mind-bogglingly, <b>they all share one great-great-…-grandmother.</b>`,
     },
     {
       shot: { ...aside, ...upTo(top) }, seconds: 3.6,
-      title: 'One grand\u00admother',
-      text: `Geneticists call her Mitochondrial Eve. She lived very roughly 150,000 years ago. To see her, we have to stack time on top of the map: <b>today is at the bottom, and up is the past.</b> Put about ${count(Math.round((f.mothers - 2) / 100) * 100)} “greats” before “grandmother”, and you have what she is to Priyanka, and to you.`,
+      text: `Geneticists call her <b>Mitochondrial Eve</b>. She lived roughly <b>150,000 years ago</b>. Today is at the bottom; <b>up is the past</b>.`,
     },
     {
       shot: { ...close, ...tree(3, 14) }, seconds: 3.6,
-      title: 'Back in time',
-      text: `How did Priyanka become one of Eve’s ${billions(f.humans / 1e9)} descendants? Let’s take the journey backwards, starting with her own family: two parents, four grandparents, eight great-grandparents.`,
+      text: `How did Priyanka become one of Eve’s ${billions(f.humans / 1e9)} descendants? Let’s go <b>back in time</b>, starting with her parents, grandparents and great-grandparents.`,
     },
     {
       shot: { ...close, ...tree(ten, 22), counts: 1 }, seconds: 4.5,
-      title: `${count(2 ** ten)} ancestors`,
-      text: `With every generation back, the tree doubles. After ${inWords(ten)} generations, around ${near(f.middle(ten), 10)}, it has ${count(2 ** ten)} branches.`,
+      text: `Each generation back, <b>the tree doubles</b>. ${inWords(ten)[0].toUpperCase()}${inWords(ten).slice(1)} generations ago, around ${near(f.middle(ten), 10)}, it has <b>${count(2 ** ten)} branches</b>.`,
     },
     {
       shot: { ...close, ...tree(last, 30), fold: 1 }, seconds: 3,
-      title: 'Shared ancestors',
-      text: `It cannot double forever. ${count(f.crossing.back)} generations back, the tree would need ${words(f.crossing.needed)} people, and only about ${words(f.crossing.alive)} were alive. So the same people must turn up on many branches.${f.folded ? ` This ${who} is already Priyanka’s ancestor <b>${inWords(f.folded.places)} times over</b>.` : ''} Go back far enough, and everyone’s trees are full of the same people.`,
+      text: `It can’t double forever: ${count(f.crossing.back)} generations back it would need <b>more people than were alive</b>. So branches <b>share ancestors</b>.${f.folded ? ` This one ${who} fills <b>${inWords(f.folded.places)} places</b> in Priyanka’s tree.` : ''}`,
     },
     {
       shot: { ...close, ...tree(last, 30), family: 0.2, thread: 1, tip: f.oldest(last) - 200 }, seconds: 2,
-      title: 'One thread each',
-      text: 'We cannot draw a tree like this for everyone alive. So let’s simplify, and keep a single thread: <b>her mother, her mother’s mother, and so on.</b> Everybody has exactly one of those.',
+      text: 'Trees like this are too big to draw for everyone. So let’s keep <b>one thread per person</b>: their mother, her mother, her mother, and so on.',
+    },
+    {
+      shot: { ...above, x: f.both.x, y: f.both.y, map: fit(f.both, 0.84), focus: 1, thread: 1, pair: 1 }, seconds: 3.2,
+      text: `Do two strangers really share a grandmother? Let’s test it. This is <b>Reza</b>, a man <b>alive today in Iran</b>, born in ${Math.round(f.strangerBorn)}. As far as he and Priyanka know, they are <b>not related</b>.`,
     },
     {
       shot: { ...aside, ...meeting, thread: 1, pair: 1, tip: meetingTop }, seconds: 4,
-      title: 'Two threads meet',
-      text: `Here is Priyanka’s thread again, rising from her hexagon. The other one belongs to Reza, in Iran. ${count(f.meet.back)} mothers back, around ${near(f.meet.year, 1000)}, <b>both arrive at the same woman</b>. From her on up, their two threads are one.`,
+      text: `Follow both threads back, mother by mother. After about ${count(Math.round(f.meet.back / 10) * 10)} mothers, around ${near(f.meet.year, 1000)}, they reach <b>the same woman</b>. The two strangers are <b>distant cousins</b>, and from here up they share one thread.`,
     },
     {
       shot: { ...aside, ...meeting, thread: 1, pair: 1, tip: meetingTop, world: 1, cursor: meetingTop }, seconds: 5,
-      title: `${count(f.threads)} threads`,
-      text: 'Now everyone: one thread from every hexagon, so each stands for a million people. Wherever threads meet, they go on as one, and it gets thicker. The colour is the continent where the mothers lived. Priyanka’s thread is black.',
+      text: `It works for any two people. So here is <b>everyone</b>: ${count(f.threads)} threads, <b>one per hexagon</b>. Where threads meet, they merge. Colour shows the continent. The black ones are Priyanka’s and Reza’s.`,
     },
     {
       shot: { ...aside, ...upTo(top), thread: 1, tip: f.eveBorn, world: 1, cursor: f.eveBorn }, seconds: 17,
-      title: '',
-      text: 'One thread is left. All the others have run into it, and it ends in <b>a single dot: one woman</b>.',
+      text: '<b>One thread is left</b>, and it ends in a single dot: <b>one woman</b>.',
     },
     {
       shot: {
@@ -185,16 +183,15 @@ export function script(f: Facts): Step[] {
         bottom: f.eveBorn + 92, span: 160, tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
       },
       seconds: 5,
-      title: 'Eve',
-      text: `This is her. Two of her daughters are the way to everyone alive: one leads to ${billions(f.daughters[0])} people, the other to ${billions(f.daughters[1])}, and Priyanka is one of those.`,
-      note: 'Eve was not the first woman, nor the only one. She had a mother, too. Other women of her time also have descendants today, but only through a son somewhere along the way.',
+      text: `This is <b>Eve</b>. Everyone alive descends from two of her daughters: ${billions(f.daughters[0])} people from one, ${billions(f.daughters[1])} from the other, <b>including Priyanka</b>.`,
+      note: 'She was not the first woman, nor the only one alive. Others have descendants today too, just not all of us through mothers alone.',
     },
   ];
 }
 
 /** What to say on the way up. */
 export function onTheWay(year: number): string {
-  if (year > -45_000) return 'Now we climb. Each time two threads meet, one woman takes the place of two, so there are <b>fewer and fewer</b> as we go back.';
-  if (year > -75_000) return 'Going back, the threads from every continent <b>return to Africa</b>, where the ancestors of everyone alive today once lived.';
-  return 'Few women are left on the threads now. Many others were alive, but none whose daughters’ daughters lead to anyone today.';
+  if (year > -45_000) return 'Now we climb. Every time two threads merge, there are <b>fewer left</b>.';
+  if (year > -75_000) return 'Threads from every continent <b>lead back to Africa</b>.';
+  return 'Only a few women’s threads still lead to <b>everyone alive today</b>.';
 }

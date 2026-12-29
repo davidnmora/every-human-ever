@@ -13,7 +13,7 @@ import { HexField } from '../../render/hexes.ts';
 import { continentColour, GROUND, INK } from '../../render/palette.ts';
 import { Dots, Strokes, type Dot, type Frame, type Stroke } from '../../render/strokes.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
-import { blend, CLIMB as CLIMBING, LAST, onTheWay, PRIYANKA, REZA, script, type Facts, type Shot, type Step } from './story.ts';
+import { blend, CLIMB as CLIMBING, LAST, onTheWay, PRIYANKA, REZA, script, STRANGER, type Facts, type Shot, type Step } from './story.ts';
 import type { Answer, Question, Row, Someone, Start } from './family.worker.ts';
 
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -147,17 +147,19 @@ crowd.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Arr
 crowd.geometry.setIndex(Array.from({ length: CROWD - 1 }, (_, i) => [0, 1, 2, 1, 3, 2].map((v) => v + 2 * i)).flat());
 crowd.frustumCulled = false;
 crowd.renderOrder = -1;
-const ring = new Strokes(true);
 const eveLinks = new Strokes(true);
 const eveDots = new Dots();
 eveDots.mesh.renderOrder = 7;
 scene.add(
-  crowd, face, world.mesh, links.mesh, outline.mesh, repeats.mesh, ring.mesh, own.mesh, theirs.mesh, dots.mesh, marks.mesh, eveLinks.mesh, eveDots.mesh,
+  crowd, face, world.mesh, links.mesh, outline.mesh, repeats.mesh, own.mesh, theirs.mesh, dots.mesh, marks.mesh, eveLinks.mesh, eveDots.mesh,
 );
 
 /** The country of the story, and how much the others are faded now. */
-const INDIANS = new Set([population.countries.findIndex((c) => c.name === 'India')]);
+const named = (...names: string[]) => new Set(names.map((name) => population.countries.findIndex((c) => c.name === name)));
+const INDIANS = named('India');
+const BOTH = named('India', 'Iran');
 let focused = 0;
+let focusedOn = INDIANS;
 /** Hexagons of the map, as places. */
 const hexagons = Array.from(layout.at[mapStep].slot, (s, h) => ({
   country: layout.slotCountry[s], x: hexX(layout.at[mapStep].q[h], layout.at[mapStep].r[h]), y: hexY(layout.at[mapStep].r[h]),
@@ -171,11 +173,16 @@ const hexagonOf = (id: Id): [number, number] | null => {
   const l = lineOf(id);
   return l < 0 ? null : [hexagons[lines.hexagon[l]].x, hexagons[lines.hexagon[l]].y];
 };
-{
-  const [x, y] = hexagonOf(PRIYANKA)!;
+/** The outline of the hexagon where someone lives. */
+function outlineOf(id: Id): Strokes {
+  const [x, y] = hexagonOf(id)!;
   const corner = (i: number): [number, number, number, number] => [x + Math.sin((i * Math.PI) / 3) * 1.15, MAP_YEAR, -y - Math.cos((i * Math.PI) / 3) * 1.15, 1];
-  ring.set(Array.from({ length: 6 }, (_, i) => ({ a: corner(i), b: corner(i + 1), colour: new THREE.Color(1, 1, 1) })));
+  const outline = new Strokes(true);
+  outline.set(Array.from({ length: 6 }, (_, i) => ({ a: corner(i), b: corner(i + 1), colour: new THREE.Color(1, 1, 1) })));
+  scene.add(outline.mesh);
+  return outline;
 }
+const [ring, secondRing] = [outlineOf(PRIYANKA), outlineOf(REZA)];
 const middles = continents.map((_, c) => {
   const own = hexagons.filter((h) => population.countries[h.country].continent === c);
   const mean = (of: 'x' | 'y') => own.reduce((sum, h) => sum + h[of], 0) / own.length;
@@ -578,7 +585,7 @@ function draw() {
   const line = family?.line;
   const at = reached();
   if (line?.length) drawLine(at, frame(pose.line, 1.5 / room.height, 1.5));
-  theirs.frame(frame(pose.pair, 1.5 / room.height, 1.5));
+  theirs.frame(frame(pose.pair, 1.5 / room.height, 1.5, { until: pose.tip }));
   // Dots and lines shrink more slowly than the distances between them.
   const swell = (span / NEAREST) ** 0.35;
   links.frame(frame(pose.family * (folded && pose.fold > 0.5 ? 0.8 : climb !== null ? 0.5 : 1), (across / doubling) * swell, 0.5, { ...flat, until: pose.reach }));
@@ -592,10 +599,12 @@ function draw() {
     field.show(mapStep, 0, (pixel * camera.position.length()) / map, 'none');
     field.strength = pose.face;
     const fade = story ? shot.focus : 0;
-    if (Math.abs(fade - focused) > 0.003 || (fade !== focused && fade === Math.round(fade))) field.setFocus(INDIANS, (focused = fade));
+    const on = story && story.at >= STRANGER ? BOTH : INDIANS;
+    if (on !== focusedOn || Math.abs(fade - focused) > 0.003 || (fade !== focused && fade === Math.round(fade))) field.setFocus((focusedOn = on), (focused = fade));
   }
   drawCrowd();
   ring.frame(frame(story ? shot.ring : 0, 0, 1.8));
+  secondRing.frame(frame(story ? shot.pair : 0, 0, 1.8));
   drawEve(frame);
 
   const special: Dot[] = [];
@@ -608,7 +617,7 @@ function draw() {
       special.push({ at: [place[0], list[i].born, place[1]], colour: continentColour(list[i].c), female: true, size: 1 });
     };
     if (story) {
-      if (friend && pose.pair > 0.3) mark(line, family.places, friend.ofRoot);
+      if (friend && pose.pair > 0.3 && pose.tip <= friend.line[friend.at].born) mark(line, family.places, friend.ofRoot);
       if (at < line.length - 1 ? story.at >= CLIMBING : shot.eve < 0.62) mark(line, family.places, at);
       if (story.at >= CLIMBING && special.length) special.at(-1)!.size = 1.5;
       // The first few mothers can be told apart.
@@ -1233,12 +1242,13 @@ function hover(x: number, y: number, kind: string) {
 // ---- The story ----
 
 /** Height on phones of the words above the picture. */
-const TALE = 262;
+const TALE = 190;
 const biggest = (box: { x: number; y: number }[]) => {
   const [xs, ys] = [box.map((h) => h.x), box.map((h) => h.y)];
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + 2, h: y1 - y0 + 2 };
 };
+const bothBox = biggest(hexagons.filter((h) => BOTH.has(h.country)));
 const indiaBox = biggest(hexagons.filter((h) => INDIANS.has(h.country)));
 const joinsInOrder = Float32Array.from(lines.joins).sort();
 /** Threads that have not yet joined another one, going back to a year. */
@@ -1268,7 +1278,7 @@ function writeSteps(): Step[] {
   const sisters = (siblings ?? []).length - brothers;
   const parents = rows[1].members.length;
   const facts: Facts = {
-    aspect: room.width / room.height, world: mapBox, india: indiaBox, home: family!.places[0], evePlace: evePlace(),
+    aspect: room.width / room.height, world: mapBox, india: indiaBox, both: bothBox, home: family!.places[0], evePlace: evePlace(),
     born: root.born, eveBorn: eve.born, rows: rowYears.length,
     oldest: (row) => rowYears[Math.min(row, last)].oldest, middle: (row) => rowYears[Math.min(row, last)].middle,
     family: { brothers, sisters, children: children?.length ?? 0, all: 1 + parents + brothers + sisters + (children?.length ?? 0) + (family!.partner ? 1 : 0) },
@@ -1276,6 +1286,7 @@ function writeSteps(): Step[] {
     humans: population.world[population.years.indexOf(MAP_YEAR)],
     mothers: line.length - 1,
     meet: friend ? { year: friend.line[friend.at].born, back: friend.at } : { year: -11_000, back: 400 },
+    strangerBorn: people.person(REZA).born,
     folded: folded && { places: folded.places, female: folded.who.female }, crossing: { back: cross.back, needed: 2 ** cross.back, alive: people.worldIn(cross.year) },
     threads: lines.count, daughters: [leadsTo[0] / 1000, leadsTo[1] / 1000],
   };
@@ -1371,11 +1382,9 @@ function writeStory() {
   const step = theSteps()[at];
   const climbing = at === CLIMBING && !backwards;
   const year = clamp(pose.cursor, eve.born, MAP_YEAR);
-  const title = at === CLIMBING ? yearLabel(roundly(year)) : step.title;
-  if ($('#year').textContent !== title) $('#year').textContent = title;
   const text = climbing && t < 0.97 ? onTheWay(year) : step.text;
   const left = threadsLeft(year);
-  const note = at === CLIMBING ? `<strong>${count(left)}</strong> ${left === 1 ? 'thread' : 'threads'} left` : (step.note ?? '');
+  const note = at === CLIMBING ? `<strong>${yearLabel(roundly(year))}</strong><br><strong>${count(left)}</strong> ${left === 1 ? 'thread' : 'threads'} left` : (step.note ?? '');
   const html = `<p>${text}</p>${note ? `<p class="${at === CLIMBING ? 'left' : 'note'}">${note}</p>` : ''}`;
   if (html !== said) $('#tale').innerHTML = said = html;
   beads.forEach((bead, i) => bead.setAttribute('aria-current', String(i === at)));
@@ -1410,15 +1419,16 @@ function writeStory() {
   }
   const pin = (place: [number, number], title: string, below = '') => {
     const [px, py] = mapSpot(place, MAP_YEAR);
-    name(px, py + 9, title, below, 'main', true);
+    name(px, py + 9, title, below, 'main pin', true);
   };
   if (shot.eve < 0.05 && shot.ring > 0.7 && (at < CLIMBING || arrived)) {
-    pin(places[0], 'Priyanka');
+    pin(places[0], 'Priyanka', at === STRANGER ? `born ${Math.round(root.born)}, India` : '');
     if (pose.pair > 0.7 && friend) {
       const [px, py] = mapSpot(friend.places[0], MAP_YEAR);
-      name(px - 34, py - 4, 'Reza', '', 'main', true);
+      if (at === STRANGER) name(px, py + 9, 'Reza', `born ${Math.round(friend.line[0].born)}, Iran`, 'main pin', true);
+      else name(px - 34, py - 4, 'Reza', '', 'main', true);
       const [mx, my] = toScreen(...onLine(friend.ofRoot));
-      if (pose.world < 0.3) name(mx + (innerWidth > 760 ? 96 : -76), my - 14, 'Here they meet', about(friend.line[friend.at].born), 'main', true);
+      if (pose.world < 0.3 && pose.tip <= friend.line[friend.at].born) name(mx + (innerWidth > 760 ? 96 : -76), my - 14, 'Here they meet', about(friend.line[friend.at].born), 'main', true);
     }
   }
   if (at === 2 && arrived) middles.forEach((spot, c) => {
