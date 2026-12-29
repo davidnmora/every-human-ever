@@ -1,0 +1,65 @@
+@import '../hexmap/style.css';
+
+#family { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#family:active { cursor: grabbing; }
+#who { font-size: clamp(17px, 1.6vw, 22px); font-variant-numeric: tabular-nums; }
+#who strong { font-weight: 680; }
+
+/* The tree goes on behind the heading. */
+#veil { position: fixed; inset: 0 0 auto; pointer-events: none; background: linear-gradient(var(--ground) calc(100% - 26px), transparent); }
+
+#ruler, #names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.tick, .name {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 14px; line-height: 1.15; color: var(--quiet);
+  font-variant-numeric: tabular-nums; paint-order: stroke fill; -webkit-text-stroke: 4px var(--ground); stroke-linejoin: round;
+}
+.tick { padding-right: 12px; }
+.tick::before { content: ''; position: absolute; right: 0; top: 50%; width: 8px; height: 1px; background: var(--quiet); }
+.name { text-align: center; }
+.name b { display: block; color: var(--ink); font-weight: 680; }
+.name.main b { font-weight: 740; font-size: 16px; }
+.name.light { -webkit-text-stroke-color: #f7fbfa; }
+.name.wide { white-space: normal; width: 230px; color: var(--ink); }
+
+#caption {
+  position: fixed; left: var(--edge); bottom: 190px; width: min(300px, 26vw); text-wrap: pretty;
+  paint-order: stroke fill; -webkit-text-stroke: 5px var(--ground); stroke-linejoin: round; pointer-events: none;
+}
+#caption:empty { display: none; }
+#caption b { font-weight: 680; }
+.eve #caption { bottom: auto; top: clamp(130px, 22vh, 210px); }
+
+#card {
+  position: fixed; right: var(--edge); top: 74px; width: min(320px, calc(100vw - 20px)); padding: 16px 18px; z-index: 1;
+  background: #f6f8f7; border-radius: 6px; box-shadow: 0 6px 28px rgb(20 37 44 / 0.28); font-variant-numeric: tabular-nums;
+}
+#card h2 { padding-right: 26px; font-size: 21px; line-height: 1.15; font-weight: 740; font-stretch: 110%; letter-spacing: -0.015em; text-wrap: balance; }
+#card p { margin-top: 6px; }
+#card p:empty { display: none; }
+#card #card-note { color: var(--quiet); font-size: 13px; }
+#card-close { position: absolute; top: 6px; right: 8px; width: 36px; height: 36px; font-size: 24px; line-height: 1; }
+#card-go { margin-top: 12px; padding: 9px 16px; background: var(--ink); color: var(--ground); border-radius: 4px; font-weight: 600; white-space: nowrap; }
+
+#controls { align-items: center; margin-top: 12px; }
+#play { margin-bottom: 0; }
+#zoom { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+#zoom input { flex: 1; min-width: 60px; height: 32px; margin: 0; accent-color: var(--ink); cursor: ew-resize; }
+#options { margin-top: 8px; }
+#wait { position: fixed; left: 50%; top: 46%; transform: translateX(-50%); font-size: 17px; }
+
+@media (max-width: 760px) {
+  .tick, .name { font-size: 12.5px; }
+  .name.main b { font-size: 14px; }
+  .name.light { -webkit-text-stroke-color: #f7fbfa; }
+.name.wide { width: 170px; }
+  #caption, .eve #caption { top: auto; left: 10px; right: 10px; width: auto; font-size: 13.5px; line-height: 1.3; }
+  #card { top: auto; bottom: 216px; left: 10px; right: 10px; width: auto; padding: 12px 14px; }
+  #card h2 { font-size: 18px; }
+  #scenes > span { display: none; }
+}
+@media (max-height: 520px) {
+  #caption { display: none; }
+  #controls { margin-top: 0; }
+  #options { display: none; }
+  #card { top: 40px; bottom: auto; padding: 10px 14px; }
+}

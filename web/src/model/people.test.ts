@@ -84,6 +84,14 @@ test('the lives that cross a year are the people alive', () => {
   }
 });
 
+test('few people of the past grew very old', () => {
+  // Of those who reach 15 in 100,000 BC. The life tables say 7.5% reach 80, and hardly anyone 95.
+  const k = people.periodOf(-100_000);
+  const ages = Array.from({ length: 200_000 }, (_, i) => people.age({ c: 0, k, i })).filter((age) => age > 15);
+  const share = (over: number) => ages.filter((age) => age > over).length / ages.length;
+  assert.ok(share(80) < 0.09 && share(95) < 0.01 && share(50) > 0.4);
+});
+
 test('the river is as thick as the population, and places in it can be looked up', () => {
   for (const year of [-60000, 0, 1800, 2023]) {
     const w = stream.halfWidth(year);

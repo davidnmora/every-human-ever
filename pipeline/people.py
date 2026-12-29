@@ -36,7 +36,9 @@ ARRIVAL = {"Africa": START, "Asia": -52_000, "Oceania": -48_000, "Europe": -43_0
 PERIODS = np.array([
     *range(START, HYDE, 5000), *range(HYDE, 0, 250), *range(0, 1700, 50), *range(1700, END + 1, 5),
 ])
-QUANTILES = np.linspace(0, 1, 26)
+# Shares of those born, in thousandths. Finer at the top: where most die young, all adults are in the last few percent.
+SHARES = [*range(0, 921, 40), 940, 960, 970, 980, 985, 990, 993, 996, 998, 999, 1000]
+QUANTILES = np.array(SHARES) / 1000
 
 
 def mortality_levels():
@@ -163,7 +165,7 @@ def steady(rate, growth):
 
 
 def quantiles(deaths):
-    """Ages by which 0%, 4%, ... 100% have died."""
+    """Ages by which the shares in SHARES have died."""
     total = np.concatenate([[0], np.cumsum(deaths)])
     if total[-1] <= 0:
         return np.zeros(len(QUANTILES))
@@ -180,7 +182,7 @@ def early_births(guess):
 
 
 def simulate():
-    """Returns people alive at each period boundary, births per period and lifespan quantiles, all by continent."""
+    """Returns people alive at each period boundary, births per period, lifespan quantiles and moves, all by continent."""
     n = len(PERIODS) - 1
     alive, births, life = np.zeros((6, n + 1)), np.zeros((6, n)), np.zeros((6, n, len(QUANTILES)))
     deaths = np.zeros((6, n, AGES))
@@ -203,7 +205,7 @@ def simulate():
     ages = np.array([steady(rates[0, c], growth[c])[1] * pop[0, c] for c in range(6)])
     period_of = np.concatenate([np.repeat(np.arange(first, n), np.diff(PERIODS[first:]))])
     age, everyone = np.arange(AGES), np.arange(6)[:, None]
-    moved = 0.0
+    moved = np.zeros((n, 6, 6))  # By period of birth, from, to.
     for year in range(HYDE, END + AGES):
         i = year - HYDE
         born = year - age
@@ -229,7 +231,8 @@ def simulate():
                 known = cohort >= 0
                 np.subtract.at(births, (everyone, cohort[known][None, :]), leaving[:, known])
                 np.add.at(births[c], cohort[known], leaving[:, known].sum(axis=0))
-                moved += leaving.sum()
+                for j in np.flatnonzero(known):
+                    moved[cohort[j], :, c] += leaving[:, j]
             # Deaths at every mortality level; the wanted number lies between two of them.
             wanted = ages.sum(axis=1) - pop[i + 1]
             at_level = ages @ Q.T
@@ -252,19 +255,21 @@ def simulate():
 def export():
     alive, births, life, moved = simulate()
     doc = {
-        "version": 1,
+        "version": 2,
         "firstEstimate": HYDE,
         "earlyBirths": [round(early_births(g)) for g in (EARLY_LOW, EARLY_WORLD, EARLY_HIGH)],
         "periods": PERIODS.tolist(),
         "alive": np.round(alive).astype(int).tolist(),
         "births": np.round(births).astype(int).tolist(),
+        "shares": SHARES,
         "life": np.round(life * 10).astype(int).tolist(),
+        "moved": [[int(k), int(a), int(b), round(moved[k, a, b])] for k, a, b in np.argwhere(moved >= 0.5)],
     }
     path = OUT / "people.json"
     path.write_text(json.dumps(doc, separators=(",", ":")))
     now = PERIODS[:-1] < 2025
     print(f"{path.name}: {births[:, now].sum() / 1e9:.1f} billion born before 2025, "
-          f"{births.sum() / 1e9:.1f} by 2100, {moved / 1e6:.0f} million moved continent, early {[round(v / 1e9, 1) for v in doc['earlyBirths']]}, {path.stat().st_size:,} bytes")
+          f"{births.sum() / 1e9:.1f} by 2100, {moved.sum() / 1e6:.0f} million moved continent, early {[round(v / 1e9, 1) for v in doc['earlyBirths']]}, {path.stat().st_size:,} bytes")
     return alive, births, life
 
 

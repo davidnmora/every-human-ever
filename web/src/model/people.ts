@@ -11,12 +11,16 @@ export type PeopleFile = {
   /** Per continent: people alive at each period boundary, and born in each period. */
   alive: number[][];
   births: number[][];
-  /** Per continent and period: ages, in tenths of years, by which even shares of those born have died. */
+  /** Shares of those born, in thousandths, and per continent and period the ages, in tenths of years, by which they have died. */
+  shares: number[];
   life: number[][][];
+  /** Those who changed continent: period of birth, from, to, and how many. They are counted in the births of `to`. */
+  moved: number[][];
 };
 
 /** One person: continent, period of birth, and number within those. This is all that is needed to find them again. */
 export type Id = { c: number; k: number; i: number };
+export const same = (a: Id | null, b: Id | null) => !!a && !!b && a.i === b.i && a.k === b.k && a.c === b.c;
 
 export type Person = {
   /** Years, with fractions. */
@@ -59,14 +63,19 @@ export class People {
   readonly bornBefore: number[];
   readonly total: number;
   private readonly life: number[][][];
+  private readonly shares: number[];
+  /** For every thousandth, the last of the shares that is not above it. */
+  private readonly step = new Uint8Array(1000);
   private readonly spot = new Float64Array(3);
 
   constructor(file: PeopleFile) {
-    if (file.version !== 1) throw new Error(`people.json has version ${file.version}`);
+    if (file.version !== 2) throw new Error(`people.json has version ${file.version}`);
     this.periods = file.periods;
     this.alive = file.alive;
     this.births = file.births;
     this.life = file.life;
+    this.shares = file.shares;
+    for (let i = 0; i < 1000; i++) this.step[i] = file.shares.findLastIndex((share) => share <= i);
     this.firstEstimate = file.firstEstimate;
     this.bornBefore = [0];
     for (let k = 0; k + 1 < file.periods.length; k++) {
@@ -124,18 +133,24 @@ export class People {
     return sum;
   }
 
+  /** How long someone lived. Quicker than working out the whole person. */
+  age({ c, k, i }: Id): number {
+    const q = this.life[c][k];
+    const at = chance(c, k, i, LIFE) * 1000;
+    const low = this.step[Math.floor(at)];
+    const [a, b] = [this.shares[low], this.shares[low + 1]];
+    return (q[low] + ((at - a) / (b - a)) * (q[low + 1] - q[low])) / 10;
+  }
+
   person({ c, k, i }: Id): Person {
     const n = this.births[c][k];
     const depth = Math.ceil(Math.log2(n + 1) / 3) + 1;
     const size = alongCurve((i + chance(c, k, i, BIRTH)) / n, depth, this.spot);
     const [x, y, z] = this.spot;
     const a = this.periods[k];
-    const q = this.life[c][k];
-    const at = chance(c, k, i, LIFE) * (q.length - 1);
-    const low = Math.floor(at);
     return {
       born: a + (x + size * chance(c, k, i, JITTER)) * (this.periods[k + 1] - a),
-      age: (q[low] + (at - low) * (q[low + 1] - q[low])) / 10,
+      age: this.age({ c, k, i }),
       across: y + size * chance(c, k, i, JITTER + 1),
       below: z + size * chance(c, k, i, JITTER + 2),
     };

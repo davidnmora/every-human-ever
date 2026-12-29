@@ -39,7 +39,7 @@ def test_alive_matches_the_population(data):
 
 def test_lifespans(data):
     _, births, life, _ = data
-    mean = (life[..., 1:] + life[..., :-1]).mean(axis=-1) / 2
+    mean = ((life[..., 1:] + life[..., :-1]) / 2 * np.diff(people.QUANTILES)).sum(axis=-1)
     at = lambda year: int(np.searchsorted(people.PERIODS, year))
     asia, europe, north_america = 1, 2, 3
     assert 10 < mean[asia, at(-3000)] < 16

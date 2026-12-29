@@ -1,7 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import * as THREE from 'three';
-import { Countries } from '../../model/countries.ts';
+import { Countries, westToEast } from '../../model/countries.ts';
 import { load } from '../../model/data.ts';
 import { people as words, yearLabel } from '../../model/format.ts';
 import type { Batch, Lane, Region } from '../../model/marks.ts';
@@ -48,16 +48,7 @@ const people = new People(file);
 const stream = new Stream(people);
 
 // Within a continent, countries lie side by side from west to east, as on the hexagon map.
-const middles = population.countries.map(() => [0, 0]);
-{
-  const { slot, q, r } = layout.at[layout.steps.indexOf(2020)];
-  slot.forEach((s, h) => {
-    const m = middles[layout.slotCountry[s]];
-    m[0] += q[h] + r[h] / 2;
-    m[1]++;
-  });
-}
-const order = middles.map((_, i) => i).sort((a, b) => middles[a][0] / (middles[a][1] || 1) - middles[b][0] / (middles[b][1] || 1));
+const order = westToEast(layout);
 const countries = new Countries(population, order);
 
 const worker = new Worker(new URL('./marks.worker.ts', import.meta.url), { type: 'module' });
@@ -408,6 +399,7 @@ function describe() {
   $('#card-life').textContent = `In ${place}${life}.`;
   $('#card-order').textContent = `About ${count(people.bornBy(born))} people were born before them.`;
   $('#card-note').textContent = 'A simulated person, typical of their time and place.';
+  $<HTMLAnchorElement>('#card-family').href = `../family/#person=${chosen.c}.${chosen.k}.${chosen.i}`;
   $('#card-zoom').hidden = zoom > 0.9 || !!flight;
 }
 

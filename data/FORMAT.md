@@ -61,7 +61,7 @@ another country, except Britain and Ireland.
 
 `data/layout-report.txt` lists how many hexagons appear, vanish and move at each step.
 
-## people.json (version 1)
+## people.json (version 2)
 
 Births and lifespans by continent and period, from which the site computes every single person (`web/src/model/people.ts`).
 
@@ -72,7 +72,9 @@ Births and lifespans by continent and period, from which the site computes every
 | `periods` | Boundaries of the periods: every 5,000 years to 10,000 BC, 250 to AD 1, 50 to 1700, then 5 to 2100. |
 | `alive` | Per continent (order as in `population.json`): people alive at each boundary. |
 | `births` | Per continent: births in each period. |
-| `life` | Per continent and period: 26 ages in tenths of years. A 25th of those born died between each pair. |
+| `shares` | Shares of those born, in thousandths, from 0 to 1000. They are closer together at the top, where adults are. |
+| `life` | Per continent and period: the ages, in tenths of years, by which those shares have died. |
+| `moved` | Those who changed continent: period of birth, from, to, how many. They are counted in the births of `to`. |
 
 **Births.** Rates per 1,000 people a year are the Population Reference Bureau's: 80 until AD 1, 60 from 1200 to 1650, 50 in
 1750, 40 from 1850 to 1900, with straight lines between. From 1950 they are the UN's births by country.
@@ -93,3 +95,47 @@ their shares grow evenly from there. Several of these dates are disputed.
 
 **Total.** About 105 billion born by 2025, fewer than PRB's 117 billion: PRB assumes 300 million people in AD 1, our
 population source 232 million.
+
+## lines.json (version 1) and lines.bin
+
+The mother lines of one living person per hexagon of the 2025 map, back to Eve. Written by `web/scripts/lines.ts`, which
+uses the same code as the site, so it must be run again when `people.json`, `layout.bin` or the rules below change.
+
+| Field of `lines.json` | Meaning |
+|---|---|
+| `eve` | Continent, period and number of the woman in whom all lines meet. |
+| `years` | Years at which places are given: 2025, then every 1,000 from AD 1000 back. |
+| `count`, `samples` | Number of lines and of places. |
+
+`lines.bin` is little-endian and gzipped, with these columns one after another. Lines that go back furthest come first.
+
+| Column | Type | Length |
+|---|---|---|
+| year in which the line joins another (the first line: in which Eve was born) | f32 | `count` |
+| number of the person it starts from | u32 | `count` |
+| the line it joins | u16 | `count` |
+| hexagon of the 2025 map on which it starts | u16 | `count` |
+| x, then y, on the hexagon map, times 64 | i16 | `samples` each |
+| continent, then period, of the person it starts from | u8 | `count` each |
+| continent of the place | u8 | `samples` |
+
+A line has a place for every one of `years` after the year in which it joins. Places are smoothed over a few thousand years.
+
+## How parents are worked out
+
+Nothing is stored: `web/src/model/families.ts` computes parents from the person.
+
+- **Mother.** A point is drawn 15 to 41 years before the birth (28 on average), in the same neighbourhood: 250 people long
+  ago, a town of 30,000 today. Of the first four women around it who were 15 to 46 and alive at the birth, one is drawn by
+  lot (since 1700, simply the first). 12% of mothers lived some villages away and 0.12% anywhere on the continent.
+- **Father.** Each woman has a list of partners, found in the same way. The father is the first who was alive and at least 15.
+  Brother and sister are never a couple; other relatives can be.
+- **Other continents.** Those counted in `moved` have parents where they came from. The first people of a continent have
+  mothers on the one before it. There is also a thin exchange between neighbouring continents. Its size is a guess.
+- **Eve.** Everyone born after 56,000 BC belongs to "the kin", who go back to one village of about 260 people in Africa.
+  In between, the kin grow evenly, and their villages split in two as they do. Mothers of kin are kin, from the same
+  village. So all lines come together, and Eve is the woman in whom they do. She is not chosen beforehand; only the
+  time is set. A test follows every one of the kin alive in 137,000 BC to her, which covers everyone since.
+
+What this gets wrong: real people married by class, faith and distance, and moved in waves. The number of different
+ancestors some generations back depends on our guesses about moving. So does the way the lines cross the map.

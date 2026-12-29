@@ -46,7 +46,7 @@ export type Batch = {
 };
 
 /** Calls `emit` once, in order, with every mark that may touch the box within the unit cube of a period. */
-function marksIn(n: number, level: number, box: number[], emit: (mark: number) => void) {
+export function marksIn(n: number, level: number, box: number[], emit: (mark: number) => void) {
   const perMark = TEN[level] / n;
   const lastMark = Math.ceil(n / TEN[level]) - 1;
   let next = 0;

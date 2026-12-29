@@ -20,6 +20,9 @@ for (let state = 0; state < 24; state++) {
     INSIDE[state * 8 + w] = (e ^ rotate(entry(w), by)) | (((d + turn(w) + 1) % 3) << 3);
   }
 }
+/** For state * 8 + corner: which eighth of the curve fills it. */
+const WHICH = new Uint8Array(24 * 8);
+CORNER.forEach((corner, at) => (WHICH[(at & ~7) + corner] = at & 7));
 
 /** The point a share `f` of the way along the curve, to within 2^-depth. Writes x, y, z into `out`. */
 export function alongCurve(f: number, depth: number, out: Float64Array) {
@@ -39,4 +42,23 @@ export function alongCurve(f: number, depth: number, out: Float64Array) {
   out[1] = y;
   out[2] = z;
   return size;
+}
+
+/** The other way round: how far along the curve a point is, to within 8^-depth. */
+export function curveAt(x: number, y: number, z: number, depth: number): number {
+  let [state, f, share] = [0, 0, 1];
+  for (let i = 0; i < depth; i++) {
+    x *= 2;
+    y *= 2;
+    z *= 2;
+    const [a, b, c] = [x >= 1 ? 1 : 0, y >= 1 ? 1 : 0, z >= 1 ? 1 : 0];
+    x -= a;
+    y -= b;
+    z -= c;
+    const w = WHICH[state * 8 + (a | (b << 1) | (c << 2))];
+    share /= 8;
+    f += w * share;
+    state = INSIDE[state * 8 + w];
+  }
+  return f;
 }
