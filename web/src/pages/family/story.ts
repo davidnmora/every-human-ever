@@ -43,6 +43,8 @@ export type Shot = {
   tally: number;
   /** How far the fathers' thread has come, from today (0) to Adam (1). */
   adam: number;
+  /** Adam's own family, from close by. */
+  couple: number;
   /** The oldest year shown of the family tree, of Priyanka's thread and of everyone's. */
   reach: number;
   tip: number;
@@ -59,6 +61,7 @@ export type Facts = {
   both: Box;
   home: [number, number];
   evePlace: [number, number];
+  adamPlace: [number, number];
   born: number;
   eveBorn: number;
   /** The oldest person in a generation, and the average year of birth. */
@@ -114,7 +117,8 @@ export const MOTHERS = 14;
 export const SONS = 15;
 export const TALLY = 16;
 export const ADAM = 17;
-export const LAST = 17;
+export const COUPLE = 18;
+export const LAST = 18;
 /** Studies differ a lot. This is what the band shows, and the dot stands at the estimate of Karmin 2015. */
 export const ADAM_BORN = { from: -298_000, to: -198_000, dot: -252_000 };
 
@@ -128,7 +132,7 @@ export function script(f: Facts): Step[] {
   const oblique = Math.min(f.aspect * 0.94, 1.6) / f.world.w;
   const fit = (box: Box, share: number) => share * Math.min(f.aspect / box.w, 1 / box.h);
   const top = f.eveBorn - 9000;
-  const nothing = { family: 0, counts: 0, fold: 0, thread: 0, pair: 0, face: 0, focus: 0, ring: 0, world: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0 };
+  const nothing = { family: 0, counts: 0, fold: 0, thread: 0, pair: 0, face: 0, focus: 0, ring: 0, world: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0, couple: 0 };
   const early = { reach: MAP_YEAR - 100, tip: MAP_YEAR, cursor: MAP_YEAR };
   const close = { ...nothing, ...early, x: homeX, y: homeY, map: oblique, turn: 0, tilt: 0, family: 1 };
   const above = { ...nothing, ...early, bottom: MAP_YEAR + 3000, span: 6000, turn: 0, tilt: 1.35, face: 1, ring: 1 };
@@ -169,6 +173,7 @@ export function script(f: Facts): Step[] {
     {
       shot: { ...aside, ...upTo(top) }, seconds: 3.6,
       text: `Geneticists call her <b>Mitochondrial Eve</b>. She lived roughly <b>150,000 years ago</b>. Today is at the bottom; <b>up is the past</b>.`,
+      note: 'How do we know? Mothers pass a small piece of DNA, in the cell’s mitochondria, to their children almost unchanged. Comparing it between people today shows whose mothers’ lines are closely related.',
     },
     {
       shot: { ...close, ...tree(3, 14) }, seconds: 3.6,
@@ -193,6 +198,7 @@ export function script(f: Facts): Step[] {
     {
       shot: { ...aside, ...meeting, thread: 1, pair: 1, tip: meetingTop }, seconds: 4,
       text: `Follow both threads back, mother by mother. After about ${count(Math.round(f.meet.back / 10) * 10)} mothers, around ${near(f.meet.year, 1000)}, they reach <b>the same woman</b>. The two strangers are <b>distant cousins</b>, and from here up they share one thread.`,
+      note: 'With real people, DNA gives the date: small copying errors build up at a fairly steady rate, so more differences mean an older shared mother.',
     },
     {
       shot: { ...aside, ...meeting, thread: 1, pair: 1, tip: meetingTop, world: 1, cursor: meetingTop }, seconds: 5,
@@ -206,7 +212,7 @@ export function script(f: Facts): Step[] {
       shot: besideEve,
       seconds: 5,
       text: `This is <b>Eve</b>. Everyone alive descends from two of her daughters: ${billions(f.daughters[0])} people from one, ${billions(f.daughters[1])} from the other, <b>including Priyanka</b>.`,
-      note: 'She was not the first woman, nor the only one alive.',
+      note: 'Why Africa? The oldest branches of the mothers’ tree are found among people there. She was not the first woman, nor the only one alive.',
     },
     {
       shot: village, seconds: 3,
@@ -228,8 +234,17 @@ export function script(f: Facts): Step[] {
     },
     {
       shot: { ...aside, ...upTo(ADAM_BORN.from - 22_000), world: 0.4, cursor: f.eveBorn, tip: f.eveBorn, rows: generations, sons: 1, tally: 1, adam: 1 }, seconds: 8,
-      text: `And through <b>fathers alone</b>? That thread leads to one man, <b>Y‑chromosomal Adam</b>. He probably lived <b>200,000 to 300,000 years ago</b>, long before Eve, so they were <b>not a couple</b>. He lived in Africa, but <b>nobody knows where</b>.`,
-      note: 'The dashed line is a sketch. Adam was not the first man, nor the only one, and estimates of his date vary widely.',
+      text: `And through <b>fathers alone</b>? That thread leads to one man, <b>Y‑chromosomal Adam</b>. He probably lived <b>200,000 to 300,000 years ago</b>, long before Eve. It was in Africa, but <b>nobody knows where</b>.`,
+      note: 'Fathers pass their Y chromosome only to sons, and it is compared and dated in the same way. Estimates vary widely. The dashed line is a sketch.',
+    },
+    {
+      shot: {
+        ...close, family: 0, adam: 1, couple: 1, x: f.adamPlace[0], y: f.adamPlace[1],
+        bottom: ADAM_BORN.dot + 92, span: 160, tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
+      },
+      seconds: 5,
+      text: 'Adam had children with <b>at least one woman</b>. Why isn’t <b>she</b> Eve? His thread runs through <b>sons</b>, hers through <b>daughters</b>. His never ended. Hers <b>most likely did</b>, and Eve is a different woman, from <b>much later</b>.',
+      note: 'Like the neighbour in the village, she may still be an ancestor of everyone, just not through mothers alone. We know nothing about her: this family is a sketch.',
     },
   ];
 }

@@ -15,7 +15,7 @@ import { continentColour, GROUND, INK } from '../../render/palette.ts';
 import { Dots, Strokes, type Dot, type Frame, type Stroke } from '../../render/strokes.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
 import {
-  ADAM, ADAM_BORN, BESIDE, blend, CLIMB as CLIMBING, ENDING, LAST, MOTHERS, onTheWay, PRIYANKA, REZA, script, SONS, STRANGER, TALLY,
+  ADAM, ADAM_BORN, BESIDE, blend, CLIMB as CLIMBING, COUPLE, ENDING, LAST, MOTHERS, onTheWay, PRIYANKA, REZA, script, SONS, STRANGER, TALLY,
   type Facts, type Shot, type Step,
 } from './story.ts';
 import { VillagePicture } from './village.ts';
@@ -162,8 +162,11 @@ const adamBand = new Strokes(true, true);
 const adamLine = new Strokes(true);
 const adamDots = new Dots();
 adamDots.mesh.renderOrder = 8;
+const coupleLinks = new Strokes(true);
+const coupleDots = new Dots();
+coupleDots.mesh.renderOrder = 9;
 scene.add(
-  picture.strokes.mesh, picture.dots.mesh, adamBand.mesh, adamLine.mesh, adamDots.mesh,
+  picture.strokes.mesh, picture.dots.mesh, adamBand.mesh, adamLine.mesh, adamDots.mesh, coupleLinks.mesh, coupleDots.mesh,
   crowd, face, world.mesh, links.mesh, outline.mesh, repeats.mesh, own.mesh, theirs.mesh, dots.mesh, marks.mesh, eveLinks.mesh, eveDots.mesh,
 );
 
@@ -621,6 +624,7 @@ function draw() {
   drawEve(frame);
   picture.draw(story ? shot : null, room.width / room.height, room.height, heightOf(eve.born), pixel);
   drawAdam(frame);
+  drawCouple(frame);
 
   const special: Dot[] = [];
   if (line && family) {
@@ -703,10 +707,55 @@ function drawAdam(frame: (strength: number, width: number, least: number, more?:
       { at: [ADAM_PLACE[0], ADAM_BORN.dot, -ADAM_PLACE[1]], colour, female: false, size: 1.2, pale: 1 - smooth(0.94, 1, strength) },
     ]);
   }
-  const late = smooth(0.8, 1, strength);
+  // Close to him, his family takes the place of the thread.
+  const far = strength ? smooth(Math.log(300), Math.log(4000), Math.log(pose.span)) : 0;
+  const late = smooth(0.8, 1, strength) * far;
   adamBand.frame(frame(late, 13 / room.height, 0));
-  adamLine.frame(frame(smooth(0.3, 0.45, strength), 1.6 / room.height, 1.5));
-  adamDots.frame(frame(smooth(0.2, 0.5, strength), 8 / room.height, 6));
+  adamLine.frame(frame(smooth(0.3, 0.45, strength) * far, 1.6 / room.height, 1.5));
+  adamDots.frame(frame(smooth(0.2, 0.5, strength) * (shot?.couple > 0.02 ? far : 1), 8 / room.height, 6));
+}
+
+/** Adam's family as a sketch: his thread runs through sons, hers through daughters, and hers ends. */
+const COUPLE_AT = {
+  adam: [0, 0], partner: [0.8, 0], sons: [[-0.5, 27], [0.12, 33]], daughter: [0.88, 30], granddaughter: [1.08, 53], last: [[0.9, 74], [1.26, 78]],
+} as const;
+{
+  const [red, blue] = [continentColour(lines.eve.c), continentColour(2)];
+  const pale = INK.clone().lerp(GROUND, 0.72);
+  const strokes: Stroke[] = [];
+  const list: Dot[] = [];
+  type Spot = readonly [number, number];
+  const line = (a: Spot, b: Spot, width: number, colour: THREE.Color) =>
+    strokes.push({ a: [a[0], ADAM_BORN.dot + a[1], 0, width], b: [b[0], ADAM_BORN.dot + b[1], 0, width], colour });
+  const dot = ([x, year]: Spot, female: boolean, size: number, colour: THREE.Color, gone = 0) =>
+    list.push({ at: [x, ADAM_BORN.dot + year, 0], female, size, colour, pale: gone });
+  const { adam, partner, sons, daughter, granddaughter, last } = COUPLE_AT;
+  line(adam, partner, 1.3, pale);
+  for (const son of sons) line(partner, son, 1.3, pale);
+  line(adam, daughter, 1.3, pale);
+  for (const son of last) line(granddaughter, son, 1.3, pale), dot(son, false, 9, INK, 0.6);
+  line(adam, [0, -400], 2, red);
+  for (const son of sons) {
+    line(adam, son, 5, red);
+    line(son, [son[0], 400], 5, red);
+    dot(son, false, 14, red);
+  }
+  line(partner, [partner[0], -400], 2, blue);
+  line(partner, daughter, 3, blue);
+  line(daughter, granddaughter, 3, blue);
+  dot(daughter, true, 14, blue);
+  dot(granddaughter, true, 14, blue);
+  dot(partner, true, 22, blue);
+  dot(adam, false, 26, red);
+  coupleLinks.set(strokes);
+  coupleDots.set(list);
+}
+function drawCouple(frame: (strength: number, width: number, least: number, more?: Partial<Frame>) => Frame) {
+  const strength = story && shot.couple > 0 ? shot.couple * (1 - smooth(Math.log(300), Math.log(4000), Math.log(pose.span))) : 0;
+  const [x, y] = ADAM_PLACE;
+  const place = { centre: [-((x - pose.centre[0]) * pose.map) / pose.chart, ((y - pose.centre[1]) * pose.map) / pose.chart] as [number, number], scale: pose.chart };
+  coupleLinks.frame(frame(strength, 1 / room.height, 1, place));
+  coupleDots.frame(frame(strength, 1 / room.height, 3, place));
 }
 /** Eve as we first saw Priyanka: a person with a family. */
 const EVE_SIDE = 0.62;
@@ -1338,7 +1387,7 @@ function writeSteps(): Step[] {
   const sisters = (siblings ?? []).length - brothers;
   const parents = rows[1].members.length;
   const facts: Facts = {
-    aspect: room.width / room.height, world: mapBox, india: indiaBox, both: bothBox, home: family!.places[0], evePlace: evePlace(),
+    aspect: room.width / room.height, world: mapBox, india: indiaBox, both: bothBox, home: family!.places[0], evePlace: evePlace(), adamPlace: ADAM_PLACE,
     born: root.born, eveBorn: eve.born, rows: rowYears.length,
     oldest: (row) => rowYears[Math.min(row, last)].oldest, middle: (row) => rowYears[Math.min(row, last)].middle,
     family: { brothers, sisters, children: children?.length ?? 0, all: 1 + parents + brothers + sisters + (children?.length ?? 0) + (family!.partner ? 1 : 0) },
@@ -1548,10 +1597,28 @@ function writeStory() {
       name(ax + 98, ay - 17, 'Adam', innerWidth > 760 ? 'somewhere in Africa' : 'in Africa', 'main', true);
     }
   }
+  if (at === COUPLE && shot.couple > 0.8) {
+    const spot = ([x, year]: readonly [number, number]) => toScreen(x * pose.chart, heightOf(ADAM_BORN.dot + year), 0);
+    const wide = innerWidth > 760;
+    const { adam, partner, sons, granddaughter, last } = COUPLE_AT;
+    const [ax, ay] = spot(adam);
+    name(ax - 62, ay - 9, 'Adam', '', 'main', true);
+    const [px, py] = spot(partner);
+    if (wide) name(px + 84, py - 17, 'The mother', 'of his children', 'main', true);
+    else name(px + 64, py - 38, 'The mother', '', 'main', true);
+    const [sx] = spot(sons[0]);
+    name(sx - (wide ? 92 : 0), room.bottom - (wide ? 74 : 40), 'Through sons', 'to every man alive today', '', true);
+    const [gx, gy] = spot(granddaughter);
+    if (wide) name(gx + 88, gy - 9, 'Only sons', 'her thread ends', '', true);
+    else {
+      const [lx, ly] = spot(last[0]);
+      name(lx + 14, ly + 22, 'Only sons', 'her thread ends', '', true);
+    }
+  }
   names.done();
   // Seen from above there is no time axis; in the last picture everything happens within a lifetime.
   // On phones the numbers of ancestors need its place.
-  rule(shot.tilt < 0.8 && shot.eve < 0.05 && shot.village < 0.05 && !(innerWidth <= 760 && shot.counts > 0.5));
+  rule(shot.tilt < 0.8 && shot.eve < 0.05 && shot.village < 0.05 && shot.couple < 0.05 && !(innerWidth <= 760 && shot.counts > 0.5));
 }
 
 function resize() {

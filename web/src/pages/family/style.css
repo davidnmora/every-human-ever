@@ -106,5 +106,5 @@
   background: linear-gradient(var(--ground) 38px, transparent 62px), linear-gradient(90deg, var(--ground) 27vw, transparent 35vw);
 }
 @media (max-width: 760px) {
-  .story #veil { background: linear-gradient(var(--ground) 200px, transparent 228px), linear-gradient(0deg, var(--ground) 84px, transparent 104px); }
+  .story #veil { background: linear-gradient(var(--ground) 218px, transparent 238px), linear-gradient(0deg, var(--ground) 84px, transparent 104px); }
 }

@@ -2,7 +2,7 @@
 
 **Next:** David reacts to the family tree's story (its words, order and pace) and to the map tree, and picks the lead. Then window 5, phases 8-9 (choose the lead, recording mode).
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..18`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..19`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -17,10 +17,12 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28, phase 6: the map tree, `web/tree/index.html`, `web/src/pages/tree/`, `web/src/model/tree.ts` (columns between steps, early routes), `web/src/render/trunk.ts`. The cut face is drawn by the hexagon map's own `HexField`; a test checks that the tree's coast at each cut is the map's.
 - 2026-12-28, phase 7: the family tree, `web/family/index.html`, `web/src/pages/family/` (a worker finds the relatives), `web/src/model/families.ts` (parents and children), `places.ts`, `lines.ts`, `web/src/render/strokes.ts`. `web/scripts/lines.ts` saves everyone's mother lines (part of `make data`, half a minute).
 - 2026-12-28, window 4 again, after David's feedback: the family page opens as a guided story in 13 steps (`web/src/pages/family/story.ts` has the words and shots). The free view is behind "Skip the story" and at the end; "Tell the story" leads back.
-- 2026-12-28, window 4 again, David's questions (what became of the other women's descendants, and was there an Adam): five more story steps, 14-18. `web/src/model/village.ts` is the example, `web/src/pages/family/village.ts` draws it.
+- 2026-12-28, window 4 again, David's questions (what became of the other women's descendants, and was there an Adam): six more story steps, 14-19, and the science in the grey notes. `web/src/model/village.ts` is the example, `web/src/pages/family/village.ts` draws it.
 
 ## Decisions
 - Family story, steps 14-17: a small made-up village (12 couples, 10 generations), labelled as such and not part of the simulated world. Its seed was picked so that one mother line is left exactly at the end, two of Eve's daughters carry it, a neighbour with only sons is still everyone's ancestor, and each first woman is an ancestor of all or of nobody. `cast` checks this and `village.test.ts` guards it. Ordinary random villages take longer to come down to one thread.
+- Family story, step 19 (David asked why Adam's partner is not Eve): a close-up of Adam's family, a sketch: his thread through sons goes on, hers through daughters ends. The words say "most likely", because she could also be on Eve's own mother line.
+- Family story: the science is in the small grey notes, where each claim comes up: what mitochondrial DNA is (step 4), the clock (10), why Africa (13), the Y chromosome (18). "About" has it in full. On phones a note has room for three lines.
 - Family story, step 18: Adam's thread is a dashed sketch, because he lived before our simulated people begin (150,000 BC). His dot is in the middle of Africa and labelled "somewhere"; the band shows 200,000-300,000 years ago. Constants are in `ADAM_BORN` in `story.ts`.
 - Family story: Priyanka (India) and Reza (Iran) are real simulated people, each the one who stands for a hexagon in `lines.bin`, so their threads are among everyone's. If `lines.ts` or the people change, choose them again; `web/src/model/story.test.ts` fails if they no longer fit the words. All numbers in the text come from the data.
 - Family story: how trees become lines is said outright: a tree doubles, it cannot double forever, so keep one thread per person (mothers only), two threads meet, then one thread per hexagon. The end is a close-up of Eve drawn like the first picture of Priyanka, with the two daughters through whom everyone descends.
@@ -70,5 +72,5 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Map tree: Africa's trunk narrows sharply just before 10,000 BC, where our early curve meets the source's low figure. It ran at 60 frames a second in headless Chrome on the Mac, also with the processor slowed four times; no real phone was tried.
 - River speed was only measured in headless Chrome on the Mac (60 frames a second, also with the processor slowed four times), not on a phone.
 - Family tree: a man's children take 1 to 2 seconds to find in recent centuries ("Looking for children"). Brothers and sisters are those of the same mother; half-siblings through the father are not shown. How often people moved is a guess, and it sets how soon ancestors repeat. 60 frames a second in headless Chrome on the Mac; no real phone was tried.
-- Family story: steps 14-18 ran at 60 frames a second in headless Chrome on the Mac; steps 1-13 were not measured (the display was asleep then). Checked on desktop and on an emulated phone, not on a real one.
+- Family story: steps 14-19 ran at 60 frames a second in headless Chrome on the Mac; steps 1-13 were not measured (the display was asleep then). Checked on desktop and on an emulated phone, not on a real one.
 - Phone performance was only tested in an emulated phone with a slowed processor, not on a real one.
