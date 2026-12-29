@@ -18,3 +18,35 @@ Countries are present-day ones. They add up to `world` within 0.5%; they are not
 Border fixes: Serbia before 1800 includes Montenegro; Kosovo is separate from 1950; Curaçao carries the
 Netherlands Antilles before 1950; Ireland is the whole island before 1950, and before 1800, where the source has
 no figure, it is whatever remains of the world total.
+
+## layout.json (version 1) and layout.bin.gz
+
+One hexagon per million people at 83 time steps: every source year to 1800, then every 10 years to 1950 and every 5
+to 2100. `layout.json` has:
+
+| Field | Meaning |
+|---|---|
+| `peoplePerHex` | 1,000,000 |
+| `countries` | Codes, in the same order as `population.json`. |
+| `shades` | 0 to 5 per country; countries that touch mostly differ. |
+| `steps`, `counts` | Year and number of hexagons of each step. |
+| `slots` | Number of slots. A slot is one hexagon followed for as long as it exists. |
+
+`layout.bin.gz` is little-endian, gzipped, with these columns one after another (`total` is the sum of `counts`):
+
+| Column | Type | Length |
+|---|---|---|
+| country index of each slot | u16 | `slots` |
+| slot of each hexagon, step by step, ascending within a step | u16 | `total` |
+| q | i16 | `total` |
+| r | i16 | `total` |
+
+Hexagons are pointy-top with circumradius 1; the centre is at x = √3 (q + r/2), y = −1.5 r, with y up. The size of a
+hexagon never changes, so the map's area grows with the population. A slot missing from the next step has gone; a slot
+missing from the one before is new. Slots never change country.
+
+Each step has exactly as many hexagons as the world has millions of people. They are shared among continents, then
+among countries, by largest remainder. A country with under half a million people can still get one, which then stands
+for its neighbours too.
+
+`data/layout-report.txt` lists how many hexagons appear, vanish and move at each step.

@@ -5,3 +5,4 @@ dist/
 __pycache__/
 data/input/
 data/work/
+.pytest_cache/
