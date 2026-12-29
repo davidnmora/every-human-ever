@@ -15,13 +15,14 @@ from scipy.sparse.linalg import factorized
 
 from geography import ring_area, rings
 
-HALF_W, HALF_H = 3.6, 1.8
-GRID_W, GRID_H = 1024, 512
+GRID_W, GRID_H = 1024, 640
+HALF_W = 2.75
+HALF_H = HALF_W * GRID_H / GRID_W
 CELL = 2 * HALF_W / GRID_W
-STEP = 0.0165
+STEP = 0.0125
 ROUNDS = 16
-# The sea shrinks more from east to west, which brings the continents closer together.
-SEA_SCALE = np.array([0.4, 0.6])
+# The sea shrinks, which brings the continents closer together.
+SEA_SCALE = 0.6
 SEA_STIFFNESS, SEA_PUSH, SEA_MIN = 0.008, 1.0, 0.25
 HOME = 1e-3  # pull of every point of the map towards its place in the home layout
 BLURS = (2.0, 1.2, 0.8)

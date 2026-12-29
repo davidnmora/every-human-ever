@@ -28,12 +28,12 @@ def test_countries_keep_their_size(data):
     for code, rings in zip(data["countries"], data["rings"]):
         points = [np.cumsum(np.reshape(r, (-1, 2)), axis=0) / data["scale"] for r in rings]
         area = sum(geography.ring_area(np.vstack([p, p[:1]])) for p in points)
-        assert area == pytest.approx({**full, **land}[code] / geography.STRETCH, rel=0.03, abs=2.5e-5), code
+        assert area == pytest.approx({**full, **land}[code], rel=0.03, abs=2.5e-5), code
 
 
 def test_the_projection_is_equal_earth(data):
     # Its published half width, at the equator and the edge of the map.
-    edge = geography.equal_earth([geography.CENTRE_LON + 180 - 1e-6, 0])[0] / geography.STRETCH
+    edge = geography.equal_earth([geography.CENTRE_LON + 180 - 1e-6, 0])[0]
     assert edge == pytest.approx(2.70663, abs=1e-4)
     points = np.vstack([np.cumsum(np.reshape(r, (-1, 2)), axis=0) for rings in data["rings"] for r in rings])
     width, height = np.ptp(points, axis=0)

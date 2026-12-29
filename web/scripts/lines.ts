@@ -7,9 +7,11 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { Countries, westToEast } from '../src/model/countries.ts';
 import { parseLayout, type Population } from '../src/model/data.ts';
 import { Families } from '../src/model/families.ts';
+import { hexX, hexY } from '../src/model/hexgrid.ts';
 import { PER_UNIT } from '../src/model/lines.ts';
 import { People, type Id, type PeopleFile } from '../src/model/people.ts';
 import { MAP_YEAR, Places } from '../src/model/places.ts';
+import { PRIYANKA, REZA } from '../src/pages/family/story.ts';
 
 const DATA = new URL('../public/data/', import.meta.url);
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, DATA), 'utf8'));
@@ -45,6 +47,18 @@ layout.at[layout.steps.indexOf(MAP_YEAR)].slot.forEach((s, h) => {
   if (!wanted.has(country)) wanted.set(country, []);
   wanted.get(country)!.push(h);
 });
+// The two people of the story have a line whatever the draw. `story.test.ts` checks that they still fit the words.
+for (const id of [PRIYANKA, REZA]) {
+  const { across, below } = people.person(id);
+  const [x, y] = places.spot(id.c, across, below, MAP_YEAR);
+  const { q, r } = layout.at[layout.steps.indexOf(MAP_YEAR)];
+  const far = (h: number) => Math.hypot(hexX(q[h], r[h]) - x, hexY(r[h]) - y);
+  // The hexagon nearest to their home, so that their threads do not jump at the end.
+  const free = wanted.get(countries.of(id.c, across, MAP_YEAR))!;
+  const hexagon = free.reduce((best, h) => (far(h) < far(best) ? h : best));
+  free.splice(free.indexOf(hexagon), 1);
+  lines.push({ id, hexagon, into: -1, joins: -Infinity, spots: [], weight: 1 });
+}
 const periods = people.periods.map((_, k) => k).filter((k) => people.periods[k] >= MAP_YEAR - 106 && people.periods[k] < MAP_YEAR);
 population.continents.forEach((_, c) => {
   const born = periods.map((k) => people.births[c][k]);

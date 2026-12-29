@@ -77,7 +77,7 @@ def test_matched_hexagons_barely_travel(data):
         _, i, j = np.intersect1d(sa, sb, return_indices=True)
         grow = head["scales"][k] / head["scales"][k - 1]
         d = np.linalg.norm(layout.hex_centre(qa[i], ra[i]) * grow - layout.hex_centre(qb[j], rb[j]), axis=1)
-        # In hexagon widths, against a map about 1.9 sqrt(n) hexagons across.
+        # In hexagon widths, against a map about 2.3 sqrt(n) hexagons across.
         assert np.median(d) / np.sqrt(3) < max(1.1, 0.2 * np.sqrt(len(sb))), head["steps"][k]
 
 
@@ -124,5 +124,5 @@ def test_the_americas_keep_their_place(data):
             layout.hex_centre(q, r)[continent[country[slot]] == c].mean(axis=0) / scale
             for y, scale, (slot, q, r) in zip(head["steps"], head["scales"], steps) if y >= 1000
         ])
-        # In map lengths; the whole map is about 1.9 wide.
+        # In map lengths; the whole map is about 2.3 wide.
         assert np.linalg.norm(middles - middles[-1], axis=1).max() < 0.15, name

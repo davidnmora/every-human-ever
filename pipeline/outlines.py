@@ -15,16 +15,13 @@ SCALE = 10_000
 TOLERANCE = 0.001
 
 
-TRUE = np.array([1 / geography.STRETCH, 1])
-
-
 def outlines(codes):
     """One list of outer rings per code, largest first, as whole numbers. Neighbours share the points of their border."""
     pieces = {}
     for code, ring, holes in geography.parts():
-        pieces.setdefault(code, []).append(shapely.make_valid(Polygon(ring * TRUE, [h * TRUE for h in holes])))
+        pieces.setdefault(code, []).append(shapely.make_valid(Polygon(ring, holes)))
     for code in geography.POINTS:
-        pieces.setdefault(code, [Polygon(geography.dot(code) * TRUE)])
+        pieces.setdefault(code, [Polygon(geography.dot(code))])
     # All countries at once, so that a border is simplified the same way on both sides.
     shapes = shapely.coverage_simplify(np.array([shapely.union_all(pieces[c]) for c in codes], object), TOLERANCE)
     return [[ring for polygon in sorted(polygons(s), key=lambda p: -p.area) if len(ring := whole(polygon)) > 2] for s in shapes]

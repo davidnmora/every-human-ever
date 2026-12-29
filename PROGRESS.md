@@ -27,7 +27,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Family story, step 19 (David asked why Adam's partner is not Eve): a close-up of Adam's family, a sketch: his thread through sons goes on, hers through daughters ends. The words say "most likely", because she could also be on Eve's own mother line.
 - Family story: the science is in the small grey notes, where each claim comes up: what mitochondrial DNA is (step 4), the clock (10), why Africa (13), the Y chromosome (18). "About" has it in full. On phones a note has room for three lines.
 - Family story, step 18: Adam's thread is a dashed sketch, because he lived before our simulated people begin (150,000 BC). His dot is in the middle of Africa and labelled "somewhere"; the band shows 200,000-300,000 years ago. Constants are in `ADAM_BORN` in `story.ts`.
-- Family story: Priyanka (India) and Reza (Iran) are real simulated people, each the one who stands for a hexagon in `lines.bin`, so their threads are among everyone's. If `lines.ts` or the people change, choose them again; `web/src/model/story.test.ts` fails if they no longer fit the words. All numbers in the text come from the data.
+- Family story: Priyanka (India) and Reza (Iran) are real simulated people, each the one who stands for a hexagon in `lines.bin`, so their threads are among everyone's. `lines.ts` always gives them a line. If the people or the order of countries change, check them; `web/src/model/story.test.ts` fails if they no longer fit the words. All numbers in the text come from the data.
 - Family story: how trees become lines is said outright: a tree doubles, it cannot double forever, so keep one thread per person (mothers only), two threads meet, then one thread per hexagon. The end is a close-up of Eve drawn like the first picture of Priyanka, with the two daughters through whom everyone descends.
 - David's feedback on the story: no headlines; each step is a short, crisp paragraph with the key words in bold. Reza has a step of his own that says who he is (a stranger alive today) and why he is there (to test the claim on two people).
 - Family story: a picture is a `Shot`, and the page draws any mix of two. Zooms keep a point in place (`blend`). `window.tree.still(step, t)` draws any moment, for checks and for the recording mode.
@@ -35,6 +35,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Three pages are left: hexagon map, map tree, family tree. The river was tried and removed. Choose the lead from these.
 - Website first; recording mode afterwards.
 - A hexagon never changes size, so the map's area grows with the population. The camera follows most of the way (`GROWTH` in `web/src/pages/hexmap/main.ts`). The map tree can stack the layouts as they are.
+- 2026-12-29: the Equal Earth formula was wrong until now and made everything √3 too wide. Corrected, and all layouts and lines rebuilt; a test checks it against the published width. The seas now shrink alike in both directions (`SEA_SCALE`), because the map no longer has to be squeezed from east to west.
 - The cartogram is our own: a least-squares rubber sheet that keeps countries upright, then a short flow-based pass for exact areas. The flow method alone smeared Europe and Russia. If the sea is too soft, Africa runs into South America; a test guards that.
 - Hexagons for fewer than a million people are partly filled (rules in `data/FORMAT.md`). Small populations are pooled under their continent's name, never as "elsewhere".
 - Each step's hexagons are an exact assignment (linear programme) to one lattice. A hexagon never changes country.
@@ -68,7 +69,6 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 
 ## Known limits
 
-- The projection behind the hexagon maps is √3 too wide (`STRETCH` in `geography.py`), found when the outlines were added. The outlines are right. Fixing the maps means a new layout and new lines, and checking the people of the family story.
 - Equal Earth: where labels are crowded, one can land on a neighbour (Pakistan's on Kazakhstan). The smallest islands are hard to see and to point at without zooming in.
 - Individual lives do not vary by country within a continent, only by continent and period.
 - Up close, threads and figures can overlap, because places are random rather than seats.

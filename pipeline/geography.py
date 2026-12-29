@@ -13,11 +13,8 @@ from paths import INPUT
 # Centred a little east of Greenwich so that the seam falls in the Bering Strait, not through Chukotka.
 CENTRE_LON = 11.0
 A1, A2, A3, A4 = 1.340264, -0.081106, 0.000893, 0.003796
-# `equal_earth` makes everything this much too wide: a mistake found after the hexagon maps were built on it. They depend
-# on it, and so do the people on them, so it stays until all data is made anew. True shapes divide x by it.
-STRETCH = math.sqrt(3)
-MAX_SEGMENT = 0.012
-TOLERANCE = 0.0025
+MAX_SEGMENT = 0.009
+TOLERANCE = 0.002
 
 # Without people, or without a figure in the population data.
 UNPEOPLED = {"ATA", "ATF", "HMD", "IOT", "NFK", "PCN", "SGS"}
@@ -36,7 +33,7 @@ def equal_earth(lonlat):
     t = np.arcsin(math.sqrt(3) / 2 * np.sin(np.radians(np.asarray(lonlat)[..., 1])))
     t2 = t * t
     t6 = t2**3
-    d = math.sqrt(3) * (9 * A4 * t6 * t2 + 7 * A3 * t6 + 3 * A2 * t2 + A1)
+    d = 3 * (9 * A4 * t6 * t2 + 7 * A3 * t6 + 3 * A2 * t2 + A1)
     x = 2 * np.radians(lon) * math.sqrt(3) * np.cos(t) / d
     y = t * (A1 + A2 * t2 + t6 * (A3 + A4 * t2))
     return np.stack([x, y], axis=-1)
