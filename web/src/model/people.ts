@@ -8,17 +8,19 @@ export type PeopleFile = {
   /** Everyone born before `firstEstimate`: a low guess, the one used, and a high one. */
   earlyBirths: number[];
   periods: number[];
-  /** Per continent: people alive at each period boundary, and born in each period. */
+  /** Names of the regions, in the order of descent.json. */
+  regions: string[];
+  /** The continent of each, in the order of population.json. */
+  continents: number[];
+  /** Per region: people alive at each period boundary, and born in each period. */
   alive: number[][];
   births: number[][];
-  /** Shares of those born, in thousandths, and per continent and period the ages, in tenths of years, by which they have died. */
+  /** Shares of those born, in thousandths, and per region and period the ages, in tenths of years, by which they have died. */
   shares: number[];
   life: number[][][];
-  /** Those who changed continent: period of birth, from, to, and how many. They are counted in the births of `to`. */
-  moved: number[][];
 };
 
-/** One person: continent, period of birth, and number within those. This is all that is needed to find them again. */
+/** One person: region, period of birth, and number within those. This is all that is needed to find them again. */
 export type Id = { c: number; k: number; i: number };
 export const same = (a: Id | null, b: Id | null) => !!a && !!b && a.i === b.i && a.k === b.k && a.c === b.c;
 
@@ -26,7 +28,7 @@ export type Person = {
   /** Years, with fractions. */
   born: number;
   age: number;
-  /** Where they stand in their continent: across it, and below the surface. Both 0 to 1. */
+  /** Where they stand in their region: across it, and below the surface. Both 0 to 1. */
   across: number;
   below: number;
 };
@@ -34,7 +36,7 @@ export type Person = {
 /** A repeatable random number from 0 to 1 for a person and a purpose. */
 export function chance(c: number, k: number, i: number, purpose: number): number {
   let h = Math.imul(c * 8191 + k + 1, 0x9e3779b1) ^ Math.imul(purpose + 1, 0x85ebca77);
-  h = Math.imul(h ^ (i % 4294967296 | 0), 0xc2b2ae3d);
+  h = Math.imul(h ^ (i | 0), 0xc2b2ae3d);
   h ^= h >>> 15;
   h = Math.imul(h ^ Math.floor(i / 4294967296), 0x27d4eb2f);
   h ^= h >>> 13;
@@ -49,12 +51,13 @@ const JITTER = 3;
 
 export const TEN = Array.from({ length: 13 }, (_, i) => 10 ** i);
 
-/** Everyone, computed from counts. The births of a continent in a period form a numbered list. */
+/** Everyone, computed from counts. The births of a region in a period form a numbered list. */
 export class People {
   readonly periods: number[];
   readonly alive: number[][];
   readonly births: number[][];
   readonly firstEstimate: number;
+  private readonly continents: number[];
   private readonly life: number[][][];
   private readonly shares: number[];
   /** For every thousandth, the last of the shares that is not above it. */
@@ -62,10 +65,11 @@ export class People {
   private readonly spot = new Float64Array(3);
 
   constructor(file: PeopleFile) {
-    if (file.version !== 2) throw new Error(`people.json has version ${file.version}`);
+    if (file.version !== 3) throw new Error(`people.json has version ${file.version}`);
     this.periods = file.periods;
     this.alive = file.alive;
     this.births = file.births;
+    this.continents = file.continents;
     this.life = file.life;
     this.shares = file.shares;
     for (let i = 0; i < 1000; i++) this.step[i] = file.shares.findLastIndex((share) => share <= i);
@@ -94,6 +98,14 @@ export class People {
     const k = this.periodOf(year);
     const t = Math.min(1, Math.max(0, (year - this.periods[k]) / (this.periods[k + 1] - this.periods[k])));
     return this.alive[c][k] + t * (this.alive[c][k + 1] - this.alive[c][k]);
+  }
+
+  continentOf(c: number): number {
+    return this.continents[c];
+  }
+  /** People alive on a whole continent. */
+  aliveOn(year: number, continent: number): number {
+    return this.continents.reduce((sum, on, c) => (on === continent ? sum + this.aliveIn(year, c) : sum), 0);
   }
 
   worldIn(year: number): number {

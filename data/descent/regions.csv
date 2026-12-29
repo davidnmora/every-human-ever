@@ -1,0 +1,43 @@
+region,name,continent,start,source,sizes,countries,note
+east-africa,East Africa,Africa,-150000,,-150000:150 -148000:150 -135000:3500 -100000:7000 -72000:5000 -55000:30000 -20000:200000,KEN TZA UGA RWA BDI COM SYC MUS REU MYT,The first population is put here because it must be put somewhere: nobody knows where Eve lived
+south-africa,Southern Africa,Africa,-135000,east-africa:1,-135000:1500 -100000:4000 -60000:10000 -15000:40000,ZAF BWA NAM LSO SWZ,L0 separates 115-150 ka (tree.md; africa.md)
+zambezi,the Zambezi region,Africa,-130000,south-africa:0.5 east-africa:0.5,-130000:1500 -100000:3000 -60000:9000 -15000:60000,ZMB MWI MOZ ZWE,
+central-africa,Central Africa,Africa,-130000,east-africa:1,-130000:1500 -100000:4000 -60000:20000 -20000:150000,CMR CAF COG COD GAB GNQ STP AGO TCD,L1 about 105-140 ka (tree.md)
+west-africa,West Africa,Africa,-90000,east-africa:0.75 central-africa:0.25,-90000:1000 -75000:2500 -55000:16000 -20000:150000,BEN BFA CIV CPV GHA GIN GMB GNB LBR MLI MRT NER NGA SEN SLE SHN TGO,L2 84-89 ka (tree.md)
+nile,the Horn of Africa and Sudan,Africa,-110000,east-africa:1,-110000:1800 -60000:14000 -20000:80000,SDN SSD ETH ERI SOM DJI,
+north-africa,North Africa,Africa,-38000,near-east:0.9 nile:0.1,-38000:2000 -36500:4000,DZA EGY LBY MAR TUN ESH,"M1 and U6 entered 40-45 ka (Olivieri 2006, tree.md)"
+madagascar,Madagascar,Africa,750,southeast-islands:0.93 zambezi:0.07,750:1200 810:2400,MDG,"About 30 founding women, 93% Indonesian, about AD 750-830 (Cox 2012, africa.md)"
+near-east,the Near East,Asia,-60000,nile:1,-60000:170 -53500:170 -48000:1800 -20000:5000 -11000:40000,TUR SYR LBN ISR PSE JOR IRQ CYP GEO ARM AZE,"Exit bottleneck: 26 effective women, 1-107 (Lippold 2014, tree.md). Two lineages, M and N"
+arabia,Arabia,Asia,-50000,near-east:1,-50000:2000 -49000:4000,SAU YEM OMN ARE QAT KWT BHR,
+iran,Iran and Afghanistan,Asia,-52000,near-east:1,-52000:2000 -51400:4000,IRN AFG,
+indus,Pakistan,Asia,-52000,near-east:1,-52000:2000 -51500:4000,PAK,
+india,India,Asia,-51000,indus:1,-51000:3000 -50600:6000,IND LKA MDV,"Fastest early growth outside Africa (Atkinson 2008, tree.md)"
+bengal,Bengal and the Himalaya,Asia,-51000,india:1,-51000:3000 -50500:6000,BGD NPL BTN,
+southeast-mainland,mainland Southeast Asia,Asia,-50000,india:1,-50000:3000 -49500:6000,MMR THA LAO KHM VNM,
+southeast-islands,the islands of Southeast Asia,Asia,-50000,southeast-mainland:1,-50000:3000 -49400:6000,IDN PHL MYS SGP BRN TLS,
+china-south,southern China,Asia,-49000,southeast-mainland:1,-49000:3000 -48500:6000,CHN:south TWN HKG MAC,"Southern route (Kong 2011, asia-oceania.md)"
+china-north,northern China,Asia,-44000,china-south:0.9 central-asia:0.1,-44000:3000 -43200:6000,CHN:north,
+korea,Korea,Asia,-40000,china-north:1,-40000:1500 -38000:3000,KOR PRK,
+japan,Japan,Asia,-36000,korea:0.6 china-south:0.4,-36000:1500 -32000:3000,JPN,"Jomon effective size about 1,000 (Cooke 2021, asia-oceania.md)"
+central-asia,Central Asia,Asia,-46000,iran:1,-46000:2000 -44500:4000,KAZ KGZ TJK TKM UZB,
+siberia,Siberia and Mongolia,Asia,-43000,china-north:0.95 central-asia:0.05,-43000:2500 -41500:5000,RUS:siberia MNG,"The American founders A, B, C and D are East Asian branches; only the rare X is western (americas.md)"
+beringia,Beringia,Asia,-23000,siberia:1,-23000:1500 -15000:3000,RUS:beringia,"The pause: last contact with Siberia 24.9 ka, entry to the Americas 16 ka (Llamas 2016, americas.md). Nobody lives here after 13,000 BC"
+europe-east,eastern Europe,Europe,-44000,near-east:0.7 central-asia:0.3,-44000:1500 -20000:5000 -11000:40000,RUS:west UKR BLR POL CZE SVK HUN ROU MDA,
+europe-south,southern Europe,Europe,-44000,near-east:1,-44000:1500 -20000:3000 -11000:25000,ALB AND BGR BIH ESP GIB GRC HRV ITA MKD MLT MNE PRT SMR SRB SVN VAT XKX,"First moderns about 45 ka (Posth 2016, west-eurasia.md)"
+europe-west,western Europe,Europe,-42000,europe-south:0.7 europe-east:0.3,-42000:1500 -20000:2500 -11000:15000,AUT BEL CHE DEU FRA LIE LUX MCO NLD,
+europe-north,northern Europe,Europe,-12000,europe-west:0.8 europe-east:0.2,-12000:2000 -11200:4000,DNK EST FIN FRO GBR GGY IMN IRL ISL JEY LTU LVA NOR SJM SWE,After the ice
+north-america,the United States,North America,-14000,beringia:1,-14000:6000 -13600:12000,USA GRL BMU SPM,"About 2,000 effective women, 60-fold growth 16-13 ka (Llamas 2016, americas.md)"
+canada,Canada,North America,-13000,north-america:1,-13000:3000 -12200:6000,CAN,
+mexico,Mexico,North America,-14000,north-america:1,-14000:5000 -13600:10000,MEX,
+central-america,Central America,North America,-13000,mexico:1,-13000:3000 -12500:6000,BLZ CRI GTM HND NIC PAN SLV,
+antilles-spanish,"Cuba, the Dominican Republic and Puerto Rico",North America,-4000,venezuela:0.7 central-america:0.3,-4000:1500 -3500:3000,CUB DOM PRI,"Dates from general knowledge, not checked"
+antilles,Haiti and the other Caribbean islands,North America,-4000,venezuela:1,-4000:1000 -3500:2000,ABW AIA ATG BES BHS BLM BRB CUW CYM DMA GLP GRD HTI JAM KNA LCA MAF MSR MTQ SXM TCA TTO VCT VGB VIR,As above
+andes,the Andes,South America,-13000,mexico:1,-13000:5000 -12600:10000,COL ECU PER BOL,"1,500 years from North America to Peru (Brandini 2018, americas.md)"
+venezuela,Venezuela and the Guianas,South America,-13000,mexico:1,-13000:2500 -12500:5000,VEN GUY SUR GUF,
+brazil,Brazil,South America,-13000,andes:0.6 venezuela:0.4,-13000:4000 -12500:8000,BRA,
+chile,Chile and Paraguay,South America,-12000,andes:1,-12000:2500 -11500:5000,CHL PRY,Chile by 14.5 ka (americas.md)
+argentina,Argentina and Uruguay,South America,-12000,andes:0.6 brazil:0.4,-12000:2500 -11500:5000,ARG URY FLK,
+new-guinea,New Guinea and Melanesia,Oceania,-49000,southeast-islands:1,-49000:2500 -47500:5000,PNG SLB VUT NCL FJI,Between the long (60 ka) and short (47-51 ka) chronologies (asia-oceania.md)
+australia,Australia,Oceania,-48000,southeast-islands:0.5 new-guinea:0.5,-48000:3000 -46500:6000,AUS,As above. No later arrivals until 1788 (Nagle 2017)
+pacific,Polynesia and Micronesia,Oceania,-1000,southeast-islands:0.94 new-guinea:0.06,-1000:800 -850:1600,ASM COK FSM GUM KIR MHL MNP NIU NRU PLW PYF TKL TON TUV WLF WSM,"94% Asian, 6% Melanesian mothers (Kayser 2006, asia-oceania.md)"
+new-zealand,New Zealand,Oceania,1250,pacific:1,1250:900 1290:1800,NZL,"About 190 founding women (Whyte 2005, asia-oceania.md)"

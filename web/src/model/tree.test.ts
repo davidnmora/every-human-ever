@@ -43,7 +43,7 @@ test('before the first map there is one trunk, in Africa, and branches begin on 
   for (const i of pieces) {
     if (tree.years[2 * i] >= layout.steps[0]) break;
     const [who, year] = [tree.who[i], tree.years[2 * i]];
-    if (year < -58_000) assert.equal(who, africa);
+    if (year < -67_000) assert.equal(who, africa);
     if (begun.has(who)) continue;
     begun.add(who);
     if (who === africa) continue;

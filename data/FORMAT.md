@@ -76,53 +76,70 @@ Written by `pipeline/outlines.py`. About 120 KB when compressed; the site loads 
 Neighbours share the points of their border. Holes are left out, so an enclave (Lesotho, San Marino) must be drawn after
 the country around it: larger countries first. Countries too small for a shape are small squares.
 
-## people.json (version 2)
+## people.json (version 3)
 
-Births and lifespans by continent and period, from which the site computes every single person (`web/src/model/people.ts`).
+Births and lifespans by region and period, from which the site computes every single person (`web/src/model/people.ts`).
+The 42 regions are groups of present-day countries (`data/descent/regions.csv`). China and Russia are split.
 
 | Field | Meaning |
 |---|---|
 | `firstEstimate` | -10000. Counts before this year are schematic. |
 | `earlyBirths` | Everyone born before `firstEstimate`: a low guess, the one used, and a high one. |
-| `periods` | Boundaries of the periods: every 5,000 years to 10,000 BC, 250 to AD 1, 50 to 1700, then 5 to 2100. |
-| `alive` | Per continent (order as in `population.json`): people alive at each boundary. |
-| `births` | Per continent: births in each period. |
+| `regions`, `continents` | Short names, and the continent of each (order as in `population.json`). |
+| `periods` | Boundaries of the periods: every 5,000 years to 65,000 BC, 1,000 to 10,000 BC, 250 to AD 1, 50 to 1700, then 5 to 2100. |
+| `alive` | Per region: people alive at each boundary. |
+| `births` | Per region: births in each period. |
 | `shares` | Shares of those born, in thousandths, from 0 to 1000. They are closer together at the top, where adults are. |
-| `life` | Per continent and period: the ages, in tenths of years, by which those shares have died. |
-| `moved` | Those who changed continent: period of birth, from, to, how many. They are counted in the births of `to`. |
+| `life` | Per region and period: the ages, in tenths of years, by which those shares have died. |
 
 **Births.** Rates per 1,000 people a year are the Population Reference Bureau's: 80 until AD 1, 60 from 1200 to 1650, 50 in
 1750, 40 from 1850 to 1900, with straight lines between. From 1950 they are the UN's births by country.
 
-**Lifespans** follow from births and population. Each continent is stepped year by year from 10,000 BC with every age
+**Lifespans** follow from births and population. Each region is stepped year by year from 10,000 BC with every age
 counted, and mortality is set so that the known population is left. This makes average lives as short as the birth
 rates imply (about 12 years before AD 1, as PRB also says), and shorter still for those born before a collapse. Within a
-continent, lifespans do not vary by country.
+region, lifespans do not vary by country.
 
 **Moving.** Life expectancy is capped (by the UN's figure from 1950). Where that leaves too few people, others moved in.
-They are counted once, on the continent they moved to. Where they came from is a rough guess by century.
+They are counted once, in the region they moved to. Who descends from whom is not taken from this: see `descent.json`.
 
 **Before 10,000 BC** there is no usable count. The curve is ours: 0.3 million people in 150,000 BC, 0.5 in 70,000, 1 in
 50,000, 2.5 in 30,000, 3 in 20,000. It starts near a genetic estimate of 100,000 to 300,000 people about 130,000 years
-ago (Sjödin 2012) and stays inside published ranges (Hassan 1981; Kremer 1993; Gautney and Holliday 2015). Continents are
-settled from 52,000 BC (Asia), 48,000 (Oceania), 43,000 (Europe), 14,000 (North America) and 12,500 (South America), and
-their shares grow evenly from there. Several of these dates are disputed.
+ago (Sjödin 2012) and stays inside published ranges (Hassan 1981; Kremer 1993; Gautney and Holliday 2015). Regions are
+settled at the dates in `data/descent/regions.csv`, from 60,000 BC (the Near East) by way of 49,000 (New Guinea) and 44,000
+(Europe) to 14,000 (North America), and their shares grow evenly from there. Several of these dates are disputed.
 
 **Total.** About 105 billion born by 2025, fewer than PRB's 117 billion: PRB assumes 300 million people in AD 1, our
 population source 232 million.
 
-## lines.json (version 1) and lines.bin
+## descent.json (version 1)
 
-The mother lines of one living person per hexagon of the 2025 map, back to Eve. Written by `web/scripts/lines.ts`, which
-uses the same code as the site, so it must be run again when `people.json`, `layout.bin` or the rules below change.
+Between which regions people descend from each other. Written by `pipeline/descent.py` from `data/descent/`; why it works
+like this, and how well it does, is in `data/LINEAGE-TARGETS.md`.
+
+| Field | Meaning |
+|---|---|
+| `regions[]` | `name`, `continent`, `start` (year settled), `source` (regions of its first people, with shares), `countries` (codes; for a split country also the share of its people by year and its part of the map: west, east, south and north edge, 0 to 1). |
+| `kin` | Per region, at each period boundary: people among whom all of today's maternal lines run. |
+| `mothers`, `fathers` | Of the women (`mothers`) and the men (`fathers`) born in a region, those whose mother lived in another: to, from, first and last period, share in 1/100,000. |
+
+The shares are fitted: least squares moves each movement of `moves.csv` within its range until today's mixes of
+`targets.csv` come out.
+
+## lines.json (version 2) and lines.bin
+
+The maternal lines of one living person per hexagon of the 2025 map, back to Eve. Written by `web/scripts/lines.ts`, which
+uses the same code as the site, so it must be run again when `people.json`, `descent.json`, `layout.bin` or the rules
+below change. The people of the story (`web/src/pages/family/people.ts`) always have a line.
 
 | Field of `lines.json` | Meaning |
 |---|---|
-| `eve` | Continent, period and number of the woman in whom all lines meet. |
+| `eve` | Region, period and number of the woman in whom all lines meet. |
 | `years` | Years at which places are given: 2025, then every 50 from 2000 to 1500, then every 1,000 from AD 1000 back. |
 | `count`, `samples` | Number of lines and of places. |
 
-`lines.bin` is little-endian and gzipped, with these columns one after another. Lines that go back furthest come first.
+`lines.bin` is little-endian and gzipped, with these columns one after another. Lines that go back furthest come first, so
+a line always joins one that comes before it.
 
 | Column | Type | Length |
 |---|---|---|
@@ -131,10 +148,12 @@ uses the same code as the site, so it must be run again when `people.json`, `lay
 | the line it joins | u16 | `count` |
 | hexagon of the 2025 map on which it starts | u16 | `count` |
 | x, then y, on the hexagon map, times 64 | i16 | `samples` each |
-| continent, then period, of the person it starts from | u8 | `count` each |
-| continent of the place | u8 | `samples` |
+| region, then period, of the person it starts from | u8 | `count` each |
+| region of the place | u8 | `samples` |
 
-A line has a place for every one of `years` after the year in which it joins. Places are smoothed over a few thousand years.
+A line has a place for every one of `years` after the year in which it joins. Places are smoothed over a few thousand
+years. Before 5000 BC a line may leave the map at one side and come back at the other, over the Bering Strait
+(`cutAt` in `web/src/model/lines.ts`); then two places next to each other in time are more than half the map apart.
 
 ## How parents are worked out
 
@@ -142,15 +161,19 @@ Nothing is stored: `web/src/model/families.ts` computes parents from the person.
 
 - **Mother.** A point is drawn 15 to 41 years before the birth (28 on average), in the same neighbourhood: 250 people long
   ago, a town of 30,000 today. Of the first four women around it who were 15 to 46 and alive at the birth, one is drawn by
-  lot (since 1700, simply the first). 12% of mothers lived some villages away and 0.12% anywhere on the continent.
+  lot (since 1700, simply the first). 12% of mothers lived some villages away and 0.12% anywhere in the region.
 - **Father.** Each woman has a list of partners, found in the same way. The father is the first who was alive and at least 15.
   Brother and sister are never a couple; other relatives can be.
-- **Other continents.** Those counted in `moved` have parents where they came from. The first people of a continent have
-  mothers on the one before it. There is also a thin exchange between neighbouring continents. Its size is a guess.
-- **Eve.** Everyone born after 56,000 BC belongs to "the kin", who go back to one village of about 260 people in Africa.
-  In between, the kin grow evenly, and their villages split in two as they do. Mothers of kin are kin, from the same
-  village. So all lines come together, and Eve is the woman in whom they do. She is not chosen beforehand; only the
-  time is set. A test follows every one of the kin alive in 137,000 BC to her, which covers everyone since.
+- **Other regions.** `descent.json` says for what share of those born the mother lived in another region. Neighbours, from
+  one to a thousand of them, move together, so that children can be found quickly. The first people of a region have
+  mothers where its people came from.
+- **When lines merge.** Most women of the past have no descendants today through daughters alone. Those who can have them
+  are "the kin"; `descent.json` says how many there are. The mother of kin is always kin. By 1000 BC everyone is. Going
+  back the kin become few, above all on the way out of Africa and in Beringia, so lines merge there.
+- **Eve.** All kin go back to one small group in Africa about 150,000 years ago, and Eve is the woman in whom their lines
+  meet. She is not chosen beforehand; only the time is set.
+- **History 18.** All of this is drawn by lot, and `HISTORY` in `families.ts` says which draw is used. Another number gives
+  another, equally possible world, with other people as Priyanka, Rosa and João.
 
 What this gets wrong: real people married by class, faith and distance, and moved in waves. The number of different
 ancestors some generations back depends on our guesses about moving. So does the way the lines cross the map.

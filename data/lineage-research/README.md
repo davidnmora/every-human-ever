@@ -13,9 +13,8 @@ What we settled on is in `../LINEAGE-TARGETS.md`; if the two differ, that file c
 | `africa.md` | Africa south of the Sahara, Madagascar, the slave trades |
 | `asia-oceania.md` | South, East and Southeast Asia, Australia, New Guinea, the Pacific |
 | `migration.md` | Free, indentured and recent migration since 1500 |
+| `gaps.md` | Later questions: women in the Atlantic trade, Bantu dates, China north and south, Siberia, marriage distances |
 | `un-migrants-2024-by-region.csv` | People living outside their country of birth, by region of residence and of birth, both sexes and women, summed by `un_regions.py` from the UN's International Migrant Stock 2024 (UN DESA, CC BY 3.0 IGO) |
-
-Reports listed here but missing from the folder are still being written.
 
 **Kept out of the repo**, because no licence is stated or they are large. Copies go in `data/input/migration/` (ignored by
 git); the links are in `migration.md`: Putterman and Weil's World Migration Matrix 1500-2000, Abel and Cohen's

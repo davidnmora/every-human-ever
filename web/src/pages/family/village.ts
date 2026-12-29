@@ -40,7 +40,7 @@ export class VillagePicture {
     this.dots.mesh.renderOrder = 9;
   }
 
-  /** Threads of the first row that still go on after so many generations. */
+  /** Maternal lines of the first row that still go on after so many generations. */
   left(rows: number): number {
     return this.last[0].filter((row) => row >= Math.floor(rows + 0.01)).length;
   }
@@ -78,7 +78,7 @@ export class VillagePicture {
       const sex = female ? 'women' : 'men';
       const eves = female && this.ofEve[row][slot];
       const ends = female ? last[row][slot] : -1;
-      // A thread goes pale once nobody carries it on.
+      // A line goes pale once nobody carries it on.
       const over = ends < GENERATIONS ? smooth(ends + 0.25, ends + 1, rows) : 0;
       const colour = (eves ? this.eve : OTHERS).clone();
       let pale = female ? over * FAINT : 1;

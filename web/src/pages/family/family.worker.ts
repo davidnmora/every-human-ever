@@ -1,21 +1,23 @@
 import { Countries, westToEast } from '../../model/countries.ts';
 import type { Layout, Population } from '../../model/data.ts';
+import { Descent, type DescentFile } from '../../model/descent.ts';
 import { Families } from '../../model/families.ts';
-import { lineYears } from '../../model/lines.ts';
+import { hexX } from '../../model/hexgrid.ts';
+import { lineYears, roundOf, smoothed, type Round } from '../../model/lines.ts';
 import { People, same, type Id, type PeopleFile, type Person } from '../../model/people.ts';
-import { Places } from '../../model/places.ts';
+import { MAP_YEAR, Places } from '../../model/places.ts';
 
 export type Someone = Id & Person & { female: boolean };
 /** One generation of ancestors: everyone once, and for each the places in the next generation of their parents, or -1. */
 export type Row = { members: Someone[]; mothers: number[]; fathers: number[]; places: number[] };
 
-export type Start = { file: PeopleFile; population: Pick<Population, 'years' | 'countries' | 'continents'>; layout: Layout };
+export type Start = { file: PeopleFile; descent: DescentFile; population: Pick<Population, 'years' | 'countries'>; layout: Layout };
 export type Question =
   /** Everything about the person in the middle. `most` limits the size of a generation. */
   | { ask: 'root'; id: Id; most: number }
-  /** Where someone else's mother line meets that of the person in the middle. */
+  /** Where someone else's maternal line meets that of the person in the middle. */
   | { ask: 'meet'; id: Id; root: Id }
-  /** Eve's own family: her mother, and her daughters on the mother lines of some people. */
+  /** Eve's own family: her mother, and her daughters on the maternal lines of some people. */
   | { ask: 'eve'; eve: Id; from: Id[] };
 export type Answer =
   | { got: 'line'; root: Id; line: Someone[]; places: [number, number][] }
@@ -27,6 +29,8 @@ export type Answer =
 
 let families: Families;
 let places: Places;
+/** Around the map, over the Bering Strait. */
+let round: Round;
 let current: Id | null = null;
 
 const know = (id: Id): Someone => ({ ...id, ...families.people.person(id), female: families.isFemale(id) });
@@ -38,18 +42,20 @@ const ROUNDS = 6;
 /** The route of a line on the map: where it was every 1,000 years, smoothed as in scripts/lines.ts. */
 function route(line: Someone[]): [number, number][] {
   const spots: [number, number][] = [places.spot(line[0].c, line[0].across, line[0].below, line[0].born)];
+  const years = [line[0].born];
   let at = 0;
   for (const year of lineYears(line.at(-1)!.born)) {
     if (year >= line[0].born || year <= line.at(-1)!.born) continue;
     while (at < line.length - 1 && line[at].born > year) at++;
     const { c, across, below } = line[at];
     spots.push(places.spot(c, across, below, year));
+    years.push(year);
   }
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let n = 0; n < ROUNDS; n++) {
     const old = spots.map((s) => [...s]);
     for (let i = 1; i < spots.length; i++) {
       const next = old[Math.min(i + 1, spots.length - 1)];
-      spots[i] = [0, 1].map((d) => (old[i - 1][d] + 2 * old[i][d] + next[d]) / 4) as [number, number];
+      spots[i] = [smoothed(old[i - 1][0], old[i][0], next[0], years[i], round), (old[i - 1][1] + 2 * old[i][1] + next[1]) / 4];
     }
   }
   return spots;
@@ -111,8 +117,12 @@ async function root(id: Id, most: number) {
 addEventListener('message', ({ data }: MessageEvent<Start | Question>) => {
   if ('file' in data) {
     const people = new People(data.file);
-    families = new Families(people, data.file.moved);
-    places = new Places(data.population, data.layout, new Countries(data.population, westToEast(data.layout)));
+    const descent = new Descent(data.descent, people.periods.length - 1);
+    const { regions } = descent;
+    families = new Families(people, descent);
+    const { q, r } = data.layout.at[data.layout.steps.indexOf(MAP_YEAR)];
+    round = roundOf(Array.from(q, (q, h) => hexX(q, r[h])));
+    places = new Places(data.population, data.layout, new Countries(data.population, regions, westToEast(data.layout)), regions);
   } else if (data.ask === 'root') {
     void root(data.id, data.most);
   } else if (data.ask === 'eve') {

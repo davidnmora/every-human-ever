@@ -2,6 +2,8 @@
 
 Written 2026-12-29 for a fresh session. Read `PROGRESS.md` first, then this. David wants a very large effort here: get the science and the model right before touching the pictures.
 
+**Carried out in full on 2026-12-29.** Results and limits: `data/LINEAGE-TARGETS.md`, `PROGRESS.md`.
+
 ## Goal
 
 The family tree shows one maternal line per million people today, back to Mitochondrial Eve. Who lived where is based on data, but who descends from whom is mostly our own rough guess, and it is wrong in ways that matter. Rework it so that the lines cross, merge and branch about when, where and in what numbers genetics and history say they did. Then use one real contrast, Priyanka and someone from the Americas, to tell it.

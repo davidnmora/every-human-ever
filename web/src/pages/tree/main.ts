@@ -189,7 +189,7 @@ function drawRoots() {
   });
   band.frame(frame(13, 0));
   root.frame(frame(1.5, 1.5));
-  const colour = continentColour(lines.eve.c);
+  const colour = continentColour(people.continentOf(lines.eve.c));
   marks.set([
     ...(cut > eveBorn ? [{ at: [rootX, eveBorn, -rootY] as [number, number, number], colour, female: true, size: 1 }] : []),
     { at: [rootX, ADAM_BORN.dot, -rootY], colour, female: false, size: 1 },
@@ -259,7 +259,7 @@ function write(level: number) {
   const year = playing || goal !== null ? notches[k] : roundly(cut);
   const s = k - early.length;
   const sketch = s < 0;
-  const alive = population.continents.map((_, c) => (sketch ? people.aliveIn(cut, c) : steps[s].continents[c]));
+  const alive = population.continents.map((_, c) => (sketch ? people.aliveOn(cut, c) : steps[s].continents[c]));
   $('#year').textContent = yearLabel(year);
   $('#alive strong').textContent = `${sketch ? 'Perhaps ' : ''}${words(sketch ? people.worldIn(cut) : steps[s].world)}`;
   $('#alive span').textContent = year > TODAY ? 'people, projected' : 'people alive';

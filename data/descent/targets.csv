@@ -1,0 +1,69 @@
+id,kind,where,year,group,value,low,high,sure,source
+us-american,mix,USA,1500,america,15,11,20,medium,"NHANES and census weights, our calculation (americas.md)"
+us-european,mix,USA,1500,west-eurasia,63,56,70,medium,As above
+us-african,mix,USA,1500,africa,14,11,18,medium,As above
+us-asian,mix,USA,1500,east-south-asia,8,5,11,medium,As above
+canada-american,mix,CAN,1500,america,5,2,10,low,"No maternal figure; from the census"
+canada-european,mix,CAN,1500,west-eurasia,70,60,80,low,As above
+mexico-american,mix,MEX,1500,america,89,85,93,high,"Bodner 2021, n=2,021"
+mexico-european,mix,MEX,1500,west-eurasia,8,5,11,high,As above
+central-american,mix,region:central-america,1500,america,90,83,96,medium,"El Salvador 91, Panama 83, Guatemala 91-100"
+cuba-group-american,mix,region:antilles-spanish,1500,america,32,24,42,medium,"Cuba 35 (n=943), Dominican Republic 22, Puerto Rico 61 (n=800), weighted"
+cuba-group-european,mix,region:antilles-spanish,1500,west-eurasia,21,14,28,medium,"27, 19, 12"
+cuba-group-african,mix,region:antilles-spanish,1500,africa,47,37,57,medium,"39, 61, 27"
+haiti-african,mix,HTI JAM,1500,africa,98,92,100,high,"Bukhari 2017, Wilson 2012, Deason 2012"
+andes-american,mix,region:andes,1500,america,89,84,95,medium,"Colombia 85 (n=1,526), Peru 90, Bolivia 98, Ecuador 96"
+andes-african,mix,region:andes,1500,africa,5,2,8,medium,"Colombia 5, Peru 6, Bolivia 1"
+venezuela-american,mix,region:venezuela,1500,america,78,68,86,low,"Gomez-Carballa 2012, two places"
+brazil-american,mix,BRA,1500,america,35,29,41,medium,"Nunes 2025, n=2,723"
+brazil-european,mix,BRA,1500,west-eurasia,23,17,31,medium,As above
+brazil-african,mix,BRA,1500,africa,42,35,48,medium,As above
+chile-american,mix,region:chile,1500,america,87,80,92,medium,"Chile 88 (n=659), Paraguay 87 (n=537)"
+argentina-american,mix,region:argentina,1500,america,68,52,77,medium,"Argentina 75 (n=7,431) or 54 (n=246); Uruguay 34"
+argentina-european,mix,region:argentina,1500,west-eurasia,28,20,44,medium,As above
+australia-indigenous,mix,AUS,1500,oceania,4,2,7,low,"Census ancestry, our calculation"
+australia-european,mix,AUS,1500,west-eurasia,72,62,80,low,As above
+newzealand-pacific,mix,NZL,1500,oceania,22,16,30,low,"Maori descent 19.6 percent, other Pacific peoples 8"
+southafrica-local,mix,region:south-africa,-1000,region:south-africa zambezi,28,20,38,low,"L0d/L0k about 28 percent of South Africa, our weighting (africa.md)"
+southafrica-eurasian,mix,ZAF,1500,west-eurasia,8,5,12,low,"Census groups"
+zambezi-local,mix,region:zambezi,-1000,region:south-africa zambezi,4,1,10,medium,"L0d/L0k 3 percent or less (Barbieri 2014)"
+ethiopia-eurasian,mix,region:nile,-30000,eurasia,28,20,37,medium,"Ethiopia 21-37, Somalia 39, Sudan 17"
+northafrica-african,mix,region:north-africa,-3000,africa,22,16,30,medium,"Morocco 16-20, Algeria 20, Tunisia 27-30, Egypt 23"
+madagascar-asian,mix,MDG,500,asia,50,38,62,low,"Ricaut 2009, partly from a search summary"
+arabia-african,mix,citizens:arabia,-3000,africa,20,12,30,medium,"Yemen 38, Oman and Qatar 16, Saudi Arabia and Emirates 10"
+europe-farmers,mix,region:europe-west europe-north europe-south,-7500,region:near-east iran arabia,70,55,85,low,"Hunter-gatherers leave about 15 (10-25) percent, and the steppe adds some of its own (Fu 2012, our reading)"
+europe-african,mix,region:europe-south europe-west europe-north europe-east,-500,africa,1.5,0.2,5,medium,"L under 1 percent, plus recent immigrants"
+britain-steppe,mix,GBR,-3000,region:europe-east,40,20,60,low,"90 percent turnover by people who were themselves about half steppe on the mothers' side"
+kazakh-eastern,mix,region:central-asia,-3000,region:siberia china-north china-south korea,42,32,52,medium,"Kazakhs 50, Uzbeks 45, Tajiks 30"
+iran-western,mix,IRN,-3000,region:near-east iran arabia europe-east europe-south central-asia north-africa,90,83,96,high,"Derenko 2013, n=352"
+india-western,mix,IND,-12000,region:near-east iran central-asia europe-east arabia europe-south,12,8,17,medium,"Metspalu 2004, n=2,544"
+pakistan-western,mix,PAK,-12000,region:near-east iran central-asia europe-east arabia europe-south,42,28,55,medium,"Punjab 43, east of Iran 26-57"
+india-eastern,mix,IND,-3000,region:china-south china-north southeast-mainland southeast-islands siberia,5,3,10,medium,"Castes 4, all samples 10"
+bengal-eastern,mix,region:bengal,-3000,region:china-south china-north southeast-mainland southeast-islands siberia,15,6,28,low,"Bangladesh about 7 (n=30), more in Nepal and Bhutan"
+southchina-northern,mix,region:china-south,-3000,region:china-north,42,30,56,low,"Northern lineages 36 percent of 657 southern Han, our sorting of Wen 2004's table; a summary of the paper says about half"
+japan-jomon,mix,JPN,-1500,region:japan,14,9,20,medium,"M7a and N9b 9.2 percent at least; other summaries 12-17"
+islands-local,mix,region:southeast-islands,-3000,region:southeast-islands,75,62,88,medium,"At most about 20 percent out of Taiwan (Hill 2007)"
+siberia-european,mix,region:siberia,1500,west-eurasia,72,60,85,low,"Russians 85 percent of Siberia, with Mongolia"
+polynesia-asian,mix,region:pacific,-1500,asia,88,78,97,high,"94 percent of native Polynesians (Kayser 2006, n over 400); lower here because recent settlers are counted too"
+eve,date,all,,,150,140,160,medium,"Thousand years ago. Fu 2013: 157 (120-197); Rieux 2014: 143 (112-180)"
+exit-lineages,lines,outside-africa,-53000,,2,1,4,high,"M and N (Posth 2016)"
+exit-larger,largest,outside-africa,-53000,,55,45,75,low,"Share of the larger of M and N among people outside Africa: M is 65 percent in India, about half in East Asia, none in Europe; our estimate"
+lines-100,lines,all,-98000,,8,5,16,medium,"Branches of the dated tree (Mitotree 2026 preprint, counted by us)"
+lines-70,lines,all,-68000,,33,18,45,medium,As above
+lines-50,lines,all,-48000,,200,90,260,medium,"As above. Ours follows fewer people, so fewer lines"
+lines-40,lines,all,-38000,,400,180,480,medium,As above
+lines-20,lines,all,-18000,,1600,800,1900,medium,As above
+america-founders,lines,native-america,-14500,,15,10,40,medium,"At least 15 founding lineages (Perego 2010)"
+america-eastern,line-mix,native-america,-35000,region:china-north china-south korea japan siberia southeast-mainland,95,80,100,high,"Founders A, B, C, D are East Asian branches; X is rare"
+america-asia,meet,native-america/region:china-north,,,45,23,70,medium,"Sister branches 18-27 thousand years ago at the closest; M or N 50-58; L3 66-78"
+india-america,meet,IND/native-america,,,58,50,72,medium,"M or N 50-58, L3 66-78 (Posth 2016, Mitotree)"
+europe-europe,meet,region:europe-west/region:europe-west,,,46,36,56,low,"1000 Genomes differences, rescaled so that Europe and East Asia meet about 60"
+china-china,meet,CHN/CHN,,,58,45,64,low,As above
+india-india,meet,IND/IND,,,57,45,66,low,As above
+japan-japan,meet,JPN/JPN,,,56,42,64,low,As above
+nigeria-nigeria,meet,NGA/NGA,,,94,72,115,low,As above
+europe-china,meet,region:europe-west/CHN,,,60,52,72,medium,"The dated tree"
+europe-nigeria,meet,region:europe-west/NGA,,,94,75,130,low,As above
+britain-close,close,GBR,1000,,0.17,0,0.6,low,"Percent of pairs who meet within 1,000 years: at most (tree.md)"
+china-close,close,CHN,5000,,0.5,0,1.7,low,"Percent of pairs within 5,000 years: at most (tree.md)"
+india-close,close,IND,5000,,1.3,0,3,low,As above

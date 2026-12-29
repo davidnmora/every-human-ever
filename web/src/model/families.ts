@@ -1,45 +1,38 @@
 import { curveAt } from './hilbert.ts';
 import { marksIn } from './marks.ts';
-import { chance, same, type Id, type People, type Person } from './people.ts';
+import type { Descent } from './descent.ts';
+import { chance, same, TEN, type Id, type People, type Person } from './people.ts';
 
 /**
  * Parents and children, computed from the people themselves, so that any line can be followed without storing a tree.
  *
- * A child looks for its mother near a point: some years before its own birth, in its neighbourhood. She is the first
- * person around there who fits: a woman of 15 to 46 who was alive. Her partners are found in the same way, and the father
- * is the first of them alive at the time. So brothers and sisters share a mother, and a father unless he died.
+ * A child looks for its mother near a point: some years before its own birth, in its neighbourhood or, for a share of
+ * those born, in another region (`descent.json`). She is the first person around there who fits: a woman of 15 to 46 who
+ * was alive. Her partners are found in the same way, and the father is the first of them alive at the time. So brothers
+ * and sisters share a mother, and a father unless he died.
  *
- * Everyone alive today descends from one small group in Africa ("the kin") that grows until, by KIN.all, it is
- * everybody. A mother of kin is always kin. Going back, the kin's villages merge until one is left, and there all
- * mother lines meet. Nobody is chosen to be Eve: she is the woman in whom they do.
+ * Maternal lines merge because most women of the past have no descendants today through daughters alone. In each region
+ * and at each time only some people, "the kin", have any; `descent.json` says how many. The mother of kin is always kin.
+ * Their patches are spread over the region, and going back the patches merge as the kin become fewer. All lines of the
+ * world end in one small group in Africa. Nobody is chosen to be Eve: she is the woman in whom they meet.
  */
-const KIN = { few: -156_000, all: -56_000, size: 260, x: 0.62, y: 0.4 };
-
-/** Where the first people of a continent came from, in the order of `continents` in population.json. As in `tree.ts`. */
-const SOURCE = [0, 0, 1, 1, 3, 1];
-const [AFRICA, ASIA, EUROPE, NORTH, SOUTH, OCEANIA] = [0, 1, 2, 3, 4, 5];
-/**
- * Through which part of that continent they left, from west (0) to east (1): Egypt, the Near East, Siberia and so on.
- */
-const GATE = [0.5, 0.88, 0.06, 0.9, 0.5, 0.92];
-/** Years after the first births on a continent in which mothers may still be found on the one before it. */
+/** Years after a region was settled in which mothers may still be found where its people came from, if someone looks in vain. */
 const SETTLING = 60;
-/** Both Americas have their first births in the same period. Until this year the mothers of the south lived in the north. */
-const SOUTHWARD = -12_500;
-/** A thin exchange between neighbouring continents at all times: from, to, share of those born. A rough guess. */
-const EXCHANGE: [number, number, number][] = [
-  [AFRICA, ASIA, 0.00004], [ASIA, AFRICA, 0.00004], [EUROPE, ASIA, 0.00004], [ASIA, EUROPE, 0.0001], [AFRICA, EUROPE, 0.00002],
-  [NORTH, SOUTH, 0.00005], [SOUTH, NORTH, 0.00005], [ASIA, OCEANIA, 0.00004],
-];
+/** How much of the region they came from the founders had lived in, along each side. */
+const CRADLE = 0.3;
+/** People in a patch of kin, at least. */
+const PATCH = 1500;
+/** Which of the possible histories this is. Picked for its fit to data/descent/targets.csv; see data/FORMAT.md. */
+export const HISTORY = 18;
 
 export const YOUNGEST = 15;
 export const OLDEST = 46;
-/** Those who move a few villages on, and those who may end up anywhere on their continent. */
+/** Those who move a few villages on, and those who may end up anywhere in their region. */
 const NEAR = 0.12;
 const FAR = 0.0012;
 /** Everyone who moves far within so many years moves in the same direction, so that children can be found again. */
 const SLOT = 25;
-/** How many people around the point to try. */
+/** How many people around the point to try, each way. */
 const STEPS = 400;
 const PARTNERS = 40;
 /** From how many people a parent is drawn. Taking the first who fits would give some of them a great many children. */
@@ -48,7 +41,9 @@ const CHOICE = 4;
 const MODERN = 1700;
 
 /** Purposes for `chance`. Those below 30 belong to people.ts. */
-const [SEX, WAY, GAP_A, GAP_B, SIDE_X, SIDE_Y] = [30, 31, 32, 33, 34, 35];
+const [SEX, WAY, GAP_A, GAP_B, SIDE_X, SIDE_Y, ABROAD] = [30, 31, 32, 33, 34, 35, 36];
+/** Purposes of another history do not overlap with these. */
+const OTHER = 10_000;
 const AGAIN = 100;
 const PARTNER = 200;
 
@@ -59,36 +54,26 @@ const HOME = 0;
 const VILLAGES = 1;
 const ANYWHERE = 2;
 
-type Spot = { x: number; y: number; w: number; h: number };
+/** The patches of the kin in a region: how many along each side, and which part of its own square each fills. */
+type Frame = { n: number; side: number };
+type Boxes = [number, number, number, number][];
 
 export class Families {
   readonly people: People;
-  private readonly first: number[];
-  /** Per continent: until when people born there may have come from the one before it. */
-  private readonly settled: number[];
-  /** Per continent and period: shares of those born who came from each other continent, as running totals. */
-  private readonly ways: { from: number; upTo: number }[][][];
+  private readonly descent: Descent;
+  private readonly history: number;
+  private readonly patches: number[][];
+  private readonly groups: number[][];
   private readonly mothers = new Map<number, Id | null>();
 
-  constructor(people: People, moved: number[][]) {
+  constructor(people: People, descent: Descent, history = HISTORY) {
     this.people = people;
-    this.first = people.births.map((b) => b.findIndex((n) => n > 0));
-    this.settled = this.first.map((k, c) => (c === SOUTH ? SOUTHWARD : people.periods[k] + SETTLING));
-    this.ways = people.births.map((births) => births.map(() => []));
-    const shares = new Map<string, number>();
-    for (const [from, to, share] of EXCHANGE) {
-      people.births[to].forEach((n, k) => n && k > this.first[to] && shares.set(`${to} ${k} ${from}`, share));
-    }
-    for (const [k, from, to, n] of moved) {
-      const key = `${to} ${k} ${from}`;
-      shares.set(key, (shares.get(key) ?? 0) + n / people.births[to][k]);
-    }
-    for (const [key, share] of [...shares].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      const [to, k, from] = key.split(' ').map(Number);
-      if (!people.births[from][k]) continue;
-      const list = this.ways[to][k];
-      list.push({ from, upTo: (list.at(-1)?.upTo ?? 0) + share });
-    }
+    this.descent = descent;
+    this.history = history * OTHER;
+    this.groups = people.births.map((list) => list.map((n) => (n ? clamp(Math.floor(Math.log10(n / 3000)), 0, 3) : 0)));
+    this.patches = descent.kin.map((kin) =>
+      people.births[0].map((_, k) => 2 ** Math.max(0, Math.floor(Math.log2(Math.max(1, Math.min(kin[k] || Infinity, kin[k + 1])) / PATCH) / 2))),
+    );
   }
 
   isFemale({ c, k, i }: Id): boolean {
@@ -100,47 +85,47 @@ export class Families {
     return (c * 256 + k) * 4294967296 + i;
   }
 
-  // ---- The kin of Eve ----
+  // ---- The kin ----
 
-  /** The kin's share of Africa, along each side. */
-  private kinSide(year: number): number {
-    if (year >= KIN.all) return 1;
-    const all = this.people.aliveIn(KIN.all, AFRICA);
-    const t = clamp((year - KIN.few) / (KIN.all - KIN.few), 0, 1);
-    return Math.sqrt((KIN.size * (all / KIN.size) ** t) / this.people.aliveIn(year, AFRICA));
+  /** People among whom the maternal lines of today run. */
+  private kinIn(year: number, c: number): number {
+    const { periods } = this.people;
+    const k = this.people.periodOf(year);
+    const t = clamp((year - periods[k]) / (periods[k + 1] - periods[k]), 0, 1);
+    return this.descent.kin[c][k] + t * (this.descent.kin[c][k + 1] - this.descent.kin[c][k]);
   }
 
-  /** Where someone stands among the kin, both 0 to 1, or null if they are not kin. */
+  private frame(c: number, year: number): Frame {
+    const alive = this.people.aliveIn(year, c);
+    const share = alive > 0 ? this.kinIn(year, c) / alive : 1;
+    return { n: this.patches[c][this.people.periodOf(year)], side: share > 0.999 ? 1 : Math.sqrt(share) };
+  }
+
+  /** From a place in the region to one among the kin, both 0 to 1, or null if nobody there is kin. */
+  private among({ n, side }: Frame, v: number): number | null {
+    if (side === 1) return v;
+    const square = Math.min(n - 1, Math.floor(v * n));
+    const at = (v * n - square - (1 - side) / 2) / side;
+    return at >= 0 && at < 1 ? (square + at) / n : null;
+  }
+  /** And back. */
+  private place({ n, side }: Frame, u: number): number {
+    if (side === 1) return u;
+    const square = Math.min(n - 1, Math.floor(u * n));
+    return (square + (1 - side) / 2 + (u * n - square) * side) / n;
+  }
+
   private kinPlace(c: number, p: Person): [number, number] | null {
-    if (p.born >= KIN.all) return [p.across, p.below];
-    if (c !== AFRICA) return null;
-    const side = this.kinSide(p.born);
-    const u = (p.across - KIN.x * (1 - side)) / side;
-    const v = (p.below - KIN.y * (1 - side)) / side;
-    return u >= 0 && u < 1 && v >= 0 && v < 1 ? [u, v] : null;
+    const frame = this.frame(c, p.born);
+    const [u, v] = [this.among(frame, p.across), this.among(frame, p.below)];
+    return u === null || v === null ? null : [u, v];
   }
   isKin(id: Id): boolean {
     return !!this.kinPlace(id.c, this.people.person(id));
   }
 
-  /** The kin's village around a place. Villages split in two as the kin grow, each in its own time. */
-  private village(year: number, u: number, v: number): Spot {
-    const side = this.kinSide(year);
-    let alive = side * side * this.people.aliveIn(year, AFRICA);
-    const spot = { x: 0, y: 0, w: 1, h: 1 };
-    for (let depth = 0, name = 1; depth < 40; depth++) {
-      if (alive < KIN.size * 2 * (0.75 + 0.7 * chance(7, depth, name, SEX))) break;
-      alive /= 2;
-      name *= 2;
-      if (depth % 2) {
-        spot.h /= 2;
-        if (v >= spot.y + spot.h) [spot.y, name] = [spot.y + spot.h, name + 1];
-      } else {
-        spot.w /= 2;
-        if (u >= spot.x + spot.w) [spot.x, name] = [spot.x + spot.w, name + 1];
-      }
-    }
-    return spot;
+  private luck({ c, k, i }: Id, purpose: number): number {
+    return chance(c, k, i, purpose + this.history);
   }
 
   // ---- Looking for someone ----
@@ -160,35 +145,47 @@ export class Families {
       if (i < 0 || i >= n) continue;
       const id = { c, k, i };
       if (!fits(id)) continue;
-      const lot = choice > 1 ? chance(c * 256 + k, looking % 1_000_003, i, PARTNER) : 0;
+      const lot = choice > 1 ? chance(c * 256 + k, looking % 1_000_003, i, PARTNER + this.history) : 0;
       if (lot < least) [best, least] = [id, lot];
       if (++seen === choice) break;
     }
     return best;
   }
 
-  /** Half the width of a neighbourhood. It grew from a village to a town. */
-  private reach(c: number, year: number): number {
-    const { people } = this;
+  /** Half the width of a neighbourhood among so many people. It grew from a village to a town. */
+  private reach(year: number, among: number): number {
     const size = year < -5000 ? 250 : year < 1800 ? 250 * 6 ** ((year + 5000) / 6800) : 1500 * 20 ** clamp((year - 1800) / 200, 0, 1);
-    return Math.min(0.5, Math.sqrt(size / Math.max(size, people.aliveIn(year, c))) / 2);
+    return Math.min(0.5, Math.sqrt(size / Math.max(size, among)) / 2);
   }
 
-  /** How far those who move go. The same for everyone in the same years, continent and direction. */
+  /** How far those who move go. The same for everyone in the same years, region and direction. */
   private shift(kind: number, c: number, from: number, slot: number, reach: number): [number, number] {
     if (kind === HOME) return [0, 0];
     const size = kind === VILLAGES ? 8 * reach : 1;
     const seed = slot + 100_000;
-    return [0, 1].map((side) => (chance(8 + c, from, seed, 40 + kind * 2 + side) - 0.5) * size) as [number, number];
+    return [0, 1].map((side) => (chance(300 + c, from, seed, 40 + kind * 2 + side + this.history) - 0.5) * size) as [number, number];
   }
 
-  /** Whether someone's mother lived nearby, further off, or on another continent. */
+  /** People who move to another region do so in groups of neighbours, of 1 to 1,000 (as a power of ten). So whole groups can be passed over. */
+  private together(c: number, k: number): number {
+    return this.groups[c][k];
+  }
+  /** The region where the mothers of the women (0) or men (1) of a group lived, or -1 if it was their own. */
+  private abroad({ c, k }: Pick<Id, 'c' | 'k'>, sex: number, group: number): number {
+    const at = chance(c, k, group, ABROAD + this.history);
+    for (const { from, upTo } of this.descent.ways[sex][c][k]) if (at < upTo) return from;
+    return -1;
+  }
+
+  /** Whether someone's mother lived nearby, further off, or in another region. */
   private way(id: Id): { kind: number; from: number } {
-    let at = chance(id.c, id.k, id.i, WAY);
-    for (const { from, upTo } of this.ways[id.c][id.k]) if (at < upTo) return { kind: ANYWHERE, from };
-    const abroad = this.ways[id.c][id.k].at(-1)?.upTo ?? 0;
-    at -= abroad;
-    return { kind: at < FAR ? ANYWHERE : at < FAR + NEAR ? VILLAGES : HOME, from: id.c };
+    const from = this.abroad(id, this.isFemale(id) ? 0 : 1, Math.floor(id.i / TEN[this.together(id.c, id.k)]));
+    if (from >= 0) return { kind: ANYWHERE, from };
+    return { kind: this.kindOf(id), from: id.c };
+  }
+  private kindOf(id: Id): number {
+    const at = this.luck(id, WAY);
+    return at < FAR ? ANYWHERE : at < FAR + NEAR ? VILLAGES : HOME;
   }
 
   mother(id: Id): Id | null {
@@ -204,10 +201,10 @@ export class Families {
 
   private findMother(id: Id): Id | null {
     const { people } = this;
-    const { c, k, i } = id;
+    const { regions } = this.descent;
+    const { c, i } = id;
     const p = people.person(id);
     const kin = this.kinPlace(c, p);
-    const inside = kin && p.born < KIN.all ? this.village(p.born, ...kin) : null;
     const { kind, from } = this.way(id);
     const fits = (w: Id) => {
       if (!this.isFemale(w)) return false;
@@ -216,44 +213,40 @@ export class Families {
       const her = people.person(w);
       const gap = p.born - her.born;
       if (gap < YOUNGEST || gap > OLDEST || gap > age) return false;
-      if (!kin) return true;
-      const place = this.kinPlace(w.c, her);
-      if (!place) return false;
-      if (!inside) return true;
-      const [u, v] = [place[0] - inside.x, place[1] - inside.y];
-      return u >= 0 && u < inside.w && v >= 0 && v < inside.h;
+      return !kin || !!this.kinPlace(w.c, her);
     };
-    let home = from;
     for (let again = 0; again < 24; again++) {
-      const luck = (purpose: number) => chance(c, k, i, purpose + (again ? AGAIN + 10 * again : 0));
+      const luck = (purpose: number) => this.luck(id, purpose + (again ? AGAIN + 10 * again : 0));
       const year = p.born - YOUNGEST - (luck(GAP_A) + luck(GAP_B)) * 13;
       if (year < people.start) return null;
-      // The first people on a continent came from another.
-      let settled = c === SOUTH && home === c && p.born < SOUTHWARD;
-      if (settled) home = NORTH;
-      while (year < people.periods[this.first[home]] || (again > 12 && k === this.first[home])) {
-        if (home === AFRICA) break;
-        home = SOURCE[home];
+      // The first people of a region came from others.
+      let home = from;
+      let settled = false;
+      while (regions[home].source.length && (year < regions[home].start || (again > 12 && p.born < regions[home].start + SETTLING))) {
+        let lot = chance(home, 0, i, WAY + 7 + this.history);
+        const { source } = regions[home];
+        home = (source.find(([, share]) => (lot -= share) < 0) ?? source.at(-1)!)[0];
         settled = true;
       }
-      let [x, y] = [p.across, p.below];
-      if (inside) {
-        const side = this.kinSide(year);
-        x = KIN.x * (1 - side) + side * (inside.x + inside.w * luck(SIDE_X));
-        y = KIN.y * (1 - side) + side * (inside.y + inside.h * luck(SIDE_Y));
-      } else if (settled) {
-        [x, y] = [fold(GATE[c] + (luck(SIDE_X) - 0.5) * 0.16), luck(SIDE_Y)];
-      } else {
-        [x, y] = this.target(x, y, home === c ? kind : ANYWHERE, home, c, p.born, luck(SIDE_X), luck(SIDE_Y));
-      }
-      const mother = this.around(home, year, x, y, i, p.born < MODERN ? CHOICE : 1, fits);
+      const [x, y] = kin ?? [p.across, p.below];
+      const frame = kin ? this.frame(home, year) : null;
+      // Hardly ever needed: nobody fits nearby, so anywhere.
+      const [u, v] = again > 16 ? [luck(SIDE_X), luck(SIDE_Y)] : settled
+        ? [this.cradle(c, 0) + (luck(SIDE_X) - 0.5) * CRADLE, this.cradle(c, 1) + (luck(SIDE_Y) - 0.5) * CRADLE]
+        : this.target(x, y, home === c ? kind : ANYWHERE, home, c, p.born, frame ? this.kinIn(p.born, home) : people.aliveIn(p.born, home), luck(SIDE_X), luck(SIDE_Y));
+      const mother = this.around(home, year, frame ? this.place(frame, u) : u, frame ? this.place(frame, v) : v, i, p.born < MODERN ? CHOICE : 1, fits);
       if (mother) return mother;
     }
     return null;
   }
 
-  private target(x: number, y: number, kind: number, home: number, c: number, born: number, lx: number, ly: number): [number, number] {
-    const reach = this.reach(home, born);
+  /** Where the founders of a region had lived in the one they came from. */
+  private cradle(c: number, side: number): number {
+    return CRADLE / 2 + (1 - CRADLE) * chance(300 + c, 0, 0, 60 + side + this.history);
+  }
+
+  private target(x: number, y: number, kind: number, home: number, c: number, born: number, among: number, lx: number, ly: number): [number, number] {
+    const reach = this.reach(born, among);
     if (kind !== HOME) {
       const [dx, dy] = this.shift(kind, c, home, Math.floor(born / SLOT), reach);
       [x, y] = [wrap(x + dx), wrap(y + dy)];
@@ -262,19 +255,19 @@ export class Families {
   }
 
   /** About when a woman's partner was born. */
-  private partnerBorn({ c, k, i }: Id, her: Person, order: number): number {
+  private partnerBorn(w: Id, her: Person, order: number): number {
     const at = PARTNER + order * 10;
-    return her.born - 3 + (chance(c, k, i, at + 3) + chance(c, k, i, at + 4) - 1) * 8;
+    return her.born - 3 + (this.luck(w, at + 3) + this.luck(w, at + 4) - 1) * 8;
   }
 
   /** A woman's partners, in order. The next one counts only when those before him have died. */
   private partner(w: Id, her: Person, order: number): Id | null {
     const { people } = this;
-    const { c, k, i } = w;
-    const luck = (purpose: number) => chance(c, k, i, PARTNER + order * 10 + purpose);
+    const { c, i } = w;
+    const luck = (purpose: number) => this.luck(w, PARTNER + order * 10 + purpose);
     const at = luck(0);
     const kind = at < 2 * FAR ? ANYWHERE : at < 2 * FAR + 2 * NEAR ? VILLAGES : HOME;
-    const [x, y] = this.target(her.across, her.below, kind, c, c, her.born, luck(1), luck(2));
+    const [x, y] = this.target(her.across, her.below, kind, c, c, her.born, people.aliveIn(her.born, c), luck(1), luck(2));
     const year = this.partnerBorn(w, her, order);
     const parent = this.mother(w);
     return this.around(c, year, x, y, i, CHOICE, (m) => {
@@ -301,34 +294,59 @@ export class Families {
 
   // ---- The other way round ----
 
-  /** Everyone born on a continent in some years and near a place. Boxes run on past the edges. */
-  private born(c: number, from: number, to: number, x: number, y: number, reach: number, emit: (id: Id) => void) {
+  /** Spans around a value from 0 to 1. They run on past the edges. */
+  private sides(v: number, reach: number): [number, number][] {
+    if (reach >= 0.5) return [[0, 1]];
+    const [a, b] = [v - reach, v + reach];
+    return a < 0 ? [[0, b], [a + 1, 1]] : b > 1 ? [[a, 1], [0, b - 1]] : [[a, b]];
+  }
+
+  /** Everyone born in a region in some years and in the boxes (across from and to, then below); if `mother` is given, only groups who moved there from that region. */
+  private born(c: number, from: number, to: number, boxes: Boxes, emit: (id: Id) => void, mother = -1) {
     const { people } = this;
-    const sides = (v: number): [number, number][] => {
-      if (reach >= 0.5) return [[0, 1]];
-      const [a, b] = [v - reach, v + reach];
-      return a < 0 ? [[0, b], [a + 1, 1]] : b > 1 ? [[a, 1], [0, b - 1]] : [[a, b]];
-    };
     for (let k = people.periodOf(from); k <= people.periodOf(to); k++) {
       const n = people.births[c][k];
       if (!n) continue;
       const [a, b] = [people.periods[k], people.periods[k + 1]];
-      const [across, below] = [sides(x), sides(y)];
       // Only two boxes can hold the same person.
-      const seen = across.length * below.length > 1 ? new Set<number>() : null;
-      for (const [x0, x1] of across) {
-        for (const [y0, y1] of below) {
-          marksIn(n, 0, [(from - a) / (b - a), (to - a) / (b - a), x0, x1, y0, y1], (i) => {
-            if (seen?.has(i)) return;
-            seen?.add(i);
-            emit({ c, k, i });
-          });
-        }
+      const seen = boxes.length > 1 ? new Set<number>() : null;
+      for (const box of boxes) {
+        const level = mother < 0 ? 0 : this.together(c, k);
+        marksIn(n, level, [(from - a) / (b - a), (to - a) / (b - a), ...box], (mark) => {
+          if (seen?.has(mark)) return;
+          seen?.add(mark);
+          if (mother < 0) emit({ c, k, i: mark });
+          else if ([0, 1].some((sex) => this.abroad({ c, k }, sex, mark) === mother)) {
+            for (let i = mark * TEN[level]; i < Math.min(n, (mark + 1) * TEN[level]); i++) emit({ c, k, i });
+          }
+        });
       }
     }
   }
+  private near(x: number, y: number, reach: number): Boxes {
+    return this.sides(x, reach).flatMap((a) => this.sides(y, reach).map((b): Boxes[number] => [...a, ...b]));
+  }
+  /** Where in the region the kin around a place among them lived, in some years of one period. */
+  private patchesIn(c: number, from: number, to: number, x: number, y: number, reach: number): Boxes {
+    const frames = [this.frame(c, from), this.frame(c, to)];
+    // Everyone is kin: one patch.
+    if (frames.every((f) => f.side === 1)) return this.near(x, y, reach);
+    const spans = (at: number) =>
+      this.sides(at, reach).flatMap(([a, b]) => {
+        const { n } = frames[0];
+        const list: [number, number][] = [];
+        for (let square = Math.floor(a * n); square < Math.min(n, b * n); square++) {
+          const [low, high] = [Math.max(a, square / n), Math.min(b, (square + 1) / n - 1e-9)];
+          if (high < low) continue;
+          list.push([Math.min(...frames.map((f) => this.place(f, low))), Math.max(...frames.map((f) => this.place(f, high)))]);
+        }
+        return list;
+      });
+    const below = spans(y);
+    return spans(x).flatMap((a) => below.map((b): Boxes[number] => [...a, ...b]));
+  }
 
-  /** How far from the point someone may be found, as a share of the continent. */
+  /** How far from the point someone may be found, as a share of the region. */
   private slack(c: number, year: number, choice = 1): number {
     const { people } = this;
     const k = people.periodOf(year);
@@ -355,7 +373,8 @@ export class Families {
     const spread = 2.2 * this.slack(w.c, her.born, choice) * this.length(her.born);
     const test = (p: Id) => {
       // The quickest test first: did they look for a mother born at about this time?
-      const gap = YOUNGEST + (chance(p.c, p.k, p.i, GAP_A) + chance(p.c, p.k, p.i, GAP_B)) * 13;
+      const gap = YOUNGEST + (this.luck(p, GAP_A) + this.luck(p, GAP_B)) * 13;
+      if (her.born + gap < people.periods[p.k] - spread || her.born + gap > people.periods[p.k + 1] + spread) return;
       const { born } = people.person(p);
       if (born < from || born > to || Math.abs(born - gap - her.born) > spread) return;
       const key = this.key(p);
@@ -363,35 +382,51 @@ export class Families {
       seen.add(key);
       if (same(this.mother(p), w)) found.push(p);
     };
-    const kin = this.kinPlace(w.c, her);
-    if (kin && from < KIN.all) {
-      // Her village, which may have been larger or split while she lived there.
-      const village = this.village(from, ...kin);
-      const side = this.kinSide(to);
-      const x = KIN.x * (1 - side) + side * (village.x + village.w / 2);
-      const y = KIN.y * (1 - side) + side * (village.y + village.h / 2);
-      this.born(w.c, from, to, x, y, 0.52 * side * Math.max(village.w, village.h) + 0.001, test);
-    }
-    // Children who were not kin looked for her in the usual way, too.
     const slack = this.slack(w.c, her.born, choice);
-    people.births.forEach((births, c) => {
-      const settlers = SOURCE[c] === w.c && c !== w.c && from < this.settled[c];
-      for (let slot = Math.floor(from / SLOT); slot <= Math.floor(to / SLOT); slot++) {
-        const [a, b] = [Math.max(from, slot * SLOT), Math.min(to, (slot + 1) * SLOT - 1e-6)];
-        if (!births[people.periodOf(a)] && !births[people.periodOf(b)]) continue;
-        if (c !== w.c && !settlers && !this.ways[c][people.periodOf(a)].some((v) => v.from === w.c)) continue;
+    const frame = this.frame(w.c, her.born);
+    const kin = this.kinPlace(w.c, her);
+    for (const c of [w.c, ...this.descent.reached[w.c].filter((other) => other !== w.c)]) {
+      const settlers = c !== w.c && from < this.descent.regions[c].start + SETTLING;
+      // One piece per direction of moving and per period, so that each has one size of neighbourhood and one set of patches.
+      const cuts = [from, to];
+      for (let slot = Math.floor(from / SLOT) + 1; slot * SLOT < to; slot++) cuts.push(slot * SLOT);
+      for (let k = people.periodOf(from) + 1; people.periods[k] < to; k++) cuts.push(people.periods[k]);
+      cuts.sort((a, b) => a - b);
+      for (let piece = 0; piece + 1 < cuts.length; piece++) {
+        const [a, b] = [cuts[piece], cuts[piece + 1] - 1e-6];
+        const k = people.periodOf(a);
+        if (b <= a || !people.births[c][k]) continue;
+        const usual = c === w.c || this.descent.ways.some((ways) => ways[c][k].some((v) => v.from === w.c));
+        if (!settlers && !usual) continue;
+        if (settlers) {
+          this.born(c, a, b, [[0, 1, 0, 1]], test);
+          continue;
+        }
         for (const kind of c === w.c ? [HOME, VILLAGES, ANYWHERE] : [ANYWHERE]) {
-          const reach = this.reach(w.c, (a + b) / 2);
-          const [dx, dy] = this.shift(kind, c, w.c, slot, reach);
-          // Moving by some villages depends on the size of a village, which changes a little from year to year.
-          const wide = reach * (kind === VILLAGES ? 1.1 : 1.02) + slack;
-          this.born(c, a, b, wrap(her.across - dx), wrap(her.below - dy), settlers ? 0.5 : wide, (p) => {
+          const look = (p: Id) => {
+            // Cheap tests first: there may be a million people to go through.
+            if (c === w.c && this.kindOf(p) !== kind) return;
             const way = this.way(p);
-            if (settlers || (way.kind === kind && way.from === w.c)) test(p);
-          });
+            if (way.kind === kind && way.from === w.c) test(p);
+          };
+          const middle = (a + b) / 2;
+          const slot = Math.floor(middle / SLOT);
+          // Children who are kin looked for her among the kin, others in the whole region.
+          if (kin) {
+            const reach = this.reach(middle, this.kinIn(middle, w.c));
+            const [dx, dy] = this.shift(kind, c, w.c, slot, reach);
+            // Moving by some villages depends on the size of a village, which changes a little from year to year.
+            const wide = reach * (kind === VILLAGES ? 1.1 : 1.02) + slack / frame.side;
+            this.born(c, a, b, this.patchesIn(c, a, b, wrap(kin[0] - dx), wrap(kin[1] - dy), wide), look, c === w.c ? -1 : w.c);
+          }
+          if (!kin || frame.side < 1 || this.frame(c, middle).side < 1) {
+            const reach = this.reach(middle, people.aliveIn(middle, w.c));
+            const [dx, dy] = this.shift(kind, c, w.c, slot, reach);
+            this.born(c, a, b, this.near(wrap(her.across - dx), wrap(her.below - dy), reach * (kind === VILLAGES ? 1.1 : 1.02) + slack), look, c === w.c ? -1 : w.c);
+          }
         }
       }
-    });
+    }
     return found;
   }
 
@@ -407,10 +442,10 @@ export class Families {
     for (let slot = Math.floor(from / SLOT); slot <= Math.floor(to / SLOT); slot++) {
       const [a, b] = [Math.max(from, slot * SLOT), Math.min(to, (slot + 1) * SLOT - 1e-6)];
       for (const kind of [HOME, VILLAGES, ANYWHERE]) {
-        const reach = this.reach(m.c, (a + b) / 2);
+        const reach = this.reach((a + b) / 2, people.aliveIn((a + b) / 2, m.c));
         const [dx, dy] = this.shift(kind, m.c, m.c, slot, reach);
         const wide = reach * (kind === VILLAGES ? 1.1 : 1.02) + slack;
-        this.born(m.c, a, b, wrap(his.across - dx), wrap(his.below - dy), wide, (w) => {
+        this.born(m.c, a, b, this.near(wrap(his.across - dx), wrap(his.below - dy), wide), (w) => {
           if (!this.isFemale(w) || people.age(w) < YOUNGEST) return;
           const her = people.person(w);
           let theirs = false;

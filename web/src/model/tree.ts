@@ -25,15 +25,15 @@ export type Tree = {
 export type Arrival = { continent: number; year: number; x: number; y: number };
 
 /**
- * When people reached each continent (as in pipeline/people.py), where from, and how many years the branch takes to
+ * When people reached each continent (as in data/descent/regions.csv), where from, and how many years the branch takes to
  * get there. The routes are a sketch. `via` is a detour, in map units: the way to America led past the far north.
  */
 const ROUTES: Record<string, { from: string; year: number; takes: number; via?: [number, number] }> = {
-  Asia: { from: 'Africa', year: -52_000, takes: 6000 },
-  Oceania: { from: 'Asia', year: -48_000, takes: 4000 },
-  Europe: { from: 'Asia', year: -43_000, takes: 4000 },
+  Asia: { from: 'Africa', year: -60_000, takes: 6000 },
+  Oceania: { from: 'Asia', year: -49_000, takes: 4000 },
+  Europe: { from: 'Asia', year: -44_000, takes: 4000 },
   'North America': { from: 'Asia', year: -14_000, takes: 5000, via: [-2, 13] },
-  'South America': { from: 'North America', year: -12_500, takes: 1500 },
+  'South America': { from: 'North America', year: -13_000, takes: 1500 },
 };
 /** Length of a piece before the first map, in years. */
 const FINE = 500;
@@ -138,7 +138,7 @@ function roots(
     const hub = hubs[c];
     const settled = route?.year ?? people.start;
     // Counts meet those of the first map at its year.
-    const crowd = year >= end ? s.full : (people.aliveIn(year, c) / people.aliveIn(end, c)) * s.full;
+    const crowd = year >= end ? s.full : (people.aliveOn(year, c) / people.aliveOn(end, c)) * s.full;
     const size = Math.max(FEW, Math.sqrt(crowd));
     let { x, y } = hub;
     if (year < settled) {

@@ -3,6 +3,7 @@ import pytest
 
 import people
 import population
+import regions
 
 
 @pytest.fixture(scope="module")
@@ -38,12 +39,31 @@ def test_alive_matches_the_population(data):
 
 
 def test_lifespans(data):
-    _, births, life, _ = data
+    _, births, life = data
     mean = ((life[..., 1:] + life[..., :-1]) / 2 * np.diff(people.QUANTILES)).sum(axis=-1)
     at = lambda year: int(np.searchsorted(people.PERIODS, year))
-    asia, europe, north_america = 1, 2, 3
+    asia, europe, north_america = (regions.names().index(n) for n in ("india", "europe-west", "mexico"))
     assert 10 < mean[asia, at(-3000)] < 16
     assert 76 < mean[europe, at(1980)] < 86
     assert mean[north_america, at(1500)] < 0.6 * mean[asia, at(1500)]
     assert (births >= 0).all()
     assert (np.diff(life, axis=-1) >= 0).all()
+
+
+def test_every_country_part_has_a_region():
+    for r in regions.load():
+        assert r["start"] in people.PERIODS or r["start"] == regions.START, r["region"]
+        assert sum(r["source"].values()) == pytest.approx(1) or r["region"] == "east-africa"
+    assert len(people.PERIODS) <= 256
+
+
+def test_nobody_is_lost_between_regions():
+    years, known = regions.known_population()
+    _, _, countries = population.load()
+    assert np.allclose(known.sum(axis=0), sum(c["pop"] for c in countries))
+
+
+def test_today_s_lines_run_through_no_more_people_than_there_were(data):
+    kin = regions.kin(data[0])
+    assert (kin <= data[0] + 1e-6).all()
+    assert kin.sum(axis=0)[-1] == pytest.approx(data[0][:, -1].sum())

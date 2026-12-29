@@ -20,7 +20,7 @@ test('the neighbour had sons but no daughters, and everyone in the last row desc
   assert.ok([...women, ...men].every(Boolean));
 });
 
-test('threads end one after another, the last but one just before the end', () => {
+test('lines end one after another, the last but one just before the end', () => {
   const left = village.map((_, r) => lastRows(village)[0].filter((row) => row >= r).length);
   assert.equal(left[GENERATIONS], 1);
   assert.ok(left[GENERATIONS - 1] > 1);

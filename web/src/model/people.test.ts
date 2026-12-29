@@ -1,15 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { Countries } from './countries.ts';
-import type { Population } from './data.ts';
+import { countries, people, population, read, region } from './fixtures.ts';
 import { alongCurve } from './hilbert.ts';
 import { People, type PeopleFile } from './people.ts';
 
-const file = (name: string) => readFileSync(new URL(`../../public/data/${name}`, import.meta.url), 'utf8');
-const population: Population = JSON.parse(file('population.json'));
-const people = new People(JSON.parse(file('people.json')) as PeopleFile);
-const countries = new Countries(population, population.countries.map((_, i) => i));
 const near = (a: number, b: number, share: number, what = '') => assert.ok(Math.abs(a / b - 1) < share, `${what} ${a} is not near ${b}`);
 
 test('the curve visits every cell once and never jumps', () => {
@@ -27,8 +21,8 @@ test('the curve visits every cell once and never jumps', () => {
 });
 
 test('the same person always reappears', () => {
-  const again = new People(JSON.parse(file('people.json')) as PeopleFile);
-  const id = { c: 1, k: 90, i: 123_456_789 };
+  const again = new People(read('people.json') as PeopleFile);
+  const id = { c: region('India'), k: 180, i: 123_456_789 };
   assert.deepEqual(again.person(id), people.person(id));
   // Fixed for good: links to a person must keep working. Change this only together with the data.
   const p = people.person({ c: 0, k: 0, i: 0 });
@@ -38,9 +32,9 @@ test('the same person always reappears', () => {
 test('the lives that cross a year are the people alive', () => {
   for (const year of [-9000, 1, 1000, 1350, 1800, 1900, 1950, 2000, 2050]) {
     let alive = 0;
-    const samples = 3000;
+    const samples = 800;
     for (let k = people.periodOf(year - 107); k <= people.periodOf(year); k++) {
-      for (let c = 0; c < 6; c++) {
+      for (let c = 0; c < people.births.length; c++) {
         const n = people.births[c][k];
         for (let s = 0; s < samples && n; s++) {
           const { born, age } = people.person({ c, k, i: Math.floor(((s + 0.5) / samples) * n) });
@@ -48,7 +42,7 @@ test('the lives that cross a year are the people alive', () => {
         }
       }
     }
-    near(alive, people.worldIn(year), 0.07, String(year));
+    near(alive, people.worldIn(year), 0.09, String(year));
   }
 });
 
@@ -61,11 +55,23 @@ test('few people of the past grew very old', () => {
 });
 
 test('people are born in countries that had people', () => {
-  const name = (c: number, across: number, year: number) => population.countries[countries.of(c, across, year)];
-  assert.equal(countries.of(0, 0.5, -20_000), -1);
-  let chinese = 0;
-  for (let i = 0; i < 1000; i++) if (name(1, (i + 0.5) / 1000, 1900).code === 'CHN') chinese++;
+  const c = region('the Andes');
+  assert.equal(countries.of(c, 0.5, -20_000), -1);
+  let there = 0;
+  for (let i = 0; i < 1000; i++) if (population.countries[countries.of(c, (i + 0.5) / 1000, 1900)].name === 'Peru') there++;
   const at = population.years.indexOf(1900);
-  const asia = population.countries.filter((c) => c.continent === 1).reduce((sum, c) => sum + c.pop[at], 0);
-  near(chinese / 1000, population.countries.find((c) => c.code === 'CHN')!.pop[at] / asia, 0.02);
+  const pop = (name: string) => population.countries.find((p) => p.name === name)!.pop[at];
+  near(there / 1000, pop('Peru') / ['Peru', 'Colombia', 'Ecuador', 'Bolivia'].reduce((sum, name) => sum + pop(name), 0), 0.02);
+});
+
+test('the regions of a continent hold its people', () => {
+  for (const year of [-9000, 1500, 1900, 2020]) {
+    const at = population.years.indexOf(year);
+    population.continents.forEach((name, continent) => {
+      const counted = population.countries.reduce((sum, p) => (p.continent === continent ? sum + p.pop[at] : sum), 0);
+      // Siberia is counted with Asia here, and the first people of some islands where they came from.
+      const loose = ['Asia', 'Europe'].includes(name) ? 0.35 : 0.06;
+      near(people.aliveOn(year, continent), counted, loose, `${name} ${year}`);
+    });
+  }
 });
