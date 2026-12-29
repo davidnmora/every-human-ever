@@ -119,7 +119,7 @@ uses the same code as the site, so it must be run again when `people.json`, `lay
 | Field of `lines.json` | Meaning |
 |---|---|
 | `eve` | Continent, period and number of the woman in whom all lines meet. |
-| `years` | Years at which places are given: 2025, then every 1,000 from AD 1000 back. |
+| `years` | Years at which places are given: 2025, then every 50 from 2000 to 1500, then every 1,000 from AD 1000 back. |
 | `count`, `samples` | Number of lines and of places. |
 
 `lines.bin` is little-endian and gzipped, with these columns one after another. Lines that go back furthest come first.

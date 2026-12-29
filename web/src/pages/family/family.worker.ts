@@ -1,6 +1,7 @@
 import { Countries, westToEast } from '../../model/countries.ts';
 import type { Layout, Population } from '../../model/data.ts';
 import { Families } from '../../model/families.ts';
+import { lineYears } from '../../model/lines.ts';
 import { People, same, type Id, type PeopleFile, type Person } from '../../model/people.ts';
 import { Places } from '../../model/places.ts';
 
@@ -33,13 +34,13 @@ const say = (answer: Answer) => postMessage(answer);
 /** Lets newer questions in. */
 const pause = () => new Promise((done) => setTimeout(done));
 
-const EVERY = 1000;
 const ROUNDS = 6;
 /** The route of a line on the map: where it was every 1,000 years, smoothed as in scripts/lines.ts. */
 function route(line: Someone[]): [number, number][] {
   const spots: [number, number][] = [places.spot(line[0].c, line[0].across, line[0].below, line[0].born)];
   let at = 0;
-  for (let year = 1000; year > line.at(-1)!.born; year -= EVERY) {
+  for (const year of lineYears(line.at(-1)!.born)) {
+    if (year >= line[0].born || year <= line.at(-1)!.born) continue;
     while (at < line.length - 1 && line[at].born > year) at++;
     const { c, across, below } = line[at];
     spots.push(places.spot(c, across, below, year));

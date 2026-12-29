@@ -1,13 +1,11 @@
 import * as THREE from 'three';
 import type { Layout } from '../../model/data.ts';
-import { countryAt, mainland, parseOutlines, phases, Places, type Outline } from '../../model/outlines.ts';
+import { countryAt, layOver, mainland, parseOutlines, phases, Places, type Outline } from '../../model/outlines.ts';
 import type { Box, Step } from '../../model/steps.ts';
 import type { HexField } from '../../render/hexes.ts';
 import { Outlines } from '../../render/outlines.ts';
 
 const SECONDS = 1.5;
-/** How far the real map is moved, against its height. This is where the hexagons are, for they leave out the empty Pacific. */
-const WEST = -0.22;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The other face of the hexagon map: the same countries in their real outlines. `morph` runs from 0, hexagons, to 1. */
@@ -56,10 +54,7 @@ export class Earth {
     return true;
   }
 
-  /**
-   * Lays the outlines over the hexagons, which are framed by `box` in a free area of this `aspect`, so that they have the
-   * least way to go. The camera need not move.
-   */
+  /** Lays the outlines over the hexagons, which are framed by `box` in a free area of this `aspect`. The camera need not move. */
   place(box: Box, aspect: number) {
     this.group.visible = this.morph > 0;
     this.field.mesh.visible = this.morph < 1;
@@ -67,12 +62,7 @@ export class Earth {
     const { travel, close, fill, sink } = phases(this.morph);
     uPhase.value.set(travel, close, fill, sink);
     if (!this.group.visible) return;
-    const high = Math.max(box.h, box.w / aspect);
-    const wide = high * aspect;
-    const { x0, x1, y0, y1 } = this.land;
-    const scale = Math.min(high / (y1 - y0), wide / (x1 - x0));
-    const west = Math.min(wide / 2 - scale * x1, Math.max(-wide / 2 - scale * x0, WEST * high));
-    uPlace.value.set(box.x + west, box.y - (scale * (y0 + y1)) / 2, scale);
+    uPlace.value.set(...layOver(this.land, box, aspect));
   }
 
   setTop(from: Step, to: Step, t: number) {

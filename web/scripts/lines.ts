@@ -8,7 +8,7 @@ import { Countries, westToEast } from '../src/model/countries.ts';
 import { parseLayout, type Population } from '../src/model/data.ts';
 import { Families } from '../src/model/families.ts';
 import { hexX, hexY } from '../src/model/hexgrid.ts';
-import { PER_UNIT } from '../src/model/lines.ts';
+import { lineYears, PER_UNIT } from '../src/model/lines.ts';
 import { People, type Id, type PeopleFile } from '../src/model/people.ts';
 import { MAP_YEAR, Places } from '../src/model/places.ts';
 import { PRIYANKA, REZA } from '../src/pages/family/story.ts';
@@ -23,11 +23,9 @@ const families = new Families(people, file.moved);
 const countries = new Countries(population, westToEast(layout));
 const places = new Places(population, layout, countries);
 
-/** Places are given every so many years, and smoothed over a few of them: this is a picture of moves, not a record. */
-const EVERY = 1000;
+/** Places are smoothed over a few of the years: this is a picture of moves, not a record. */
 const ROUNDS = 6;
-const years = [MAP_YEAR];
-for (let year = 1000; year >= people.start; year -= EVERY) years.push(year);
+const years = [MAP_YEAR, ...lineYears(people.start)];
 
 let seed = 20_261_228;
 const random = () => {

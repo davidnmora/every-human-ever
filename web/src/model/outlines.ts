@@ -1,6 +1,7 @@
 /** The countries' real outlines, and where the hexagons of the map go inside them. Units are those of the Equal Earth projection. */
 import type { Layout } from './data.ts';
 import { hexX, hexY, SQRT3 } from './hexgrid.ts';
+import type { Box } from './steps.ts';
 
 export type OutlinesFile = { version: number; scale: number; countries: string[]; rings: number[][][] };
 /** Rings are x, y, x, y, ..., anticlockwise, not closed, largest first. */
@@ -60,6 +61,21 @@ export function mainland(outlines: Outline[]) {
   return box;
 }
 
+/** How far the real map is moved, against its height. This is where the hexagons are, for they leave out the empty Pacific. */
+const WEST = -0.22;
+/**
+ * Lays the outlines over the hexagons, which are framed by `box` in a free area of this `aspect`, so that they have the
+ * least way to go. Returns where the outlines' origin goes, and how large they are.
+ */
+export function layOver(land: ReturnType<typeof mainland>, box: Box, aspect: number): [x: number, y: number, scale: number] {
+  const high = Math.max(box.h, box.w / aspect);
+  const wide = high * aspect;
+  const { x0, x1, y0, y1 } = land;
+  const scale = Math.min(high / (y1 - y0), wide / (x1 - x0));
+  const west = Math.min(wide / 2 - scale * x1, Math.max(-wide / 2 - scale * x0, WEST * high));
+  return [box.x + west, box.y - (scale * (y0 + y1)) / 2, scale];
+}
+
 /** From large to small. Outlines have no holes, so an enclave must be drawn after the country around it, and found before it. */
 export const bySize = (outlines: Outline[]) => outlines.map((_, c) => c).sort((a, b) => outlines[b].area - outlines[a].area);
 
@@ -79,6 +95,11 @@ export const phases = (morph: number) => ({
   close: smooth(0.45, 0.72, morph),
   fill: smooth(0.62, 0.86, morph),
   sink: smooth(0.78, 1, morph),
+});
+
+/** The same in two parts, for the story: how far the hexagons have gone into the outlines, and how far the land has come in over them. */
+export const inParts = (travel: number, land: number) => ({
+  travel, close: smooth(0, 0.5, land), fill: smooth(0.35, 0.8, land), sink: smooth(0.7, 1, land),
 });
 
 /** Places for a country's hexagons, and their circumradius. */

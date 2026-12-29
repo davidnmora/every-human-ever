@@ -18,7 +18,7 @@ const fillShader = /* glsl */ `
   ${common}
   void main() {
     vColour = mix(uGround, aLook.rgb, focus(aLook.w));
-    gl_Position = projectionMatrix * viewMatrix * vec4(uPlace.xy + uPlace.z * position.xy, 0.0, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(uPlace.xy + uPlace.z * position.xy, 0.0, 1.0);
   }
 `;
 const lineShader = /* glsl */ `
@@ -36,14 +36,15 @@ const lineShader = /* glsl */ `
     float side = position.y * width * uPixel;
     vColour = mix(uGround, uInk, focus(aOf.x));
     vec2 at = uPlace.xy + uPlace.z * mix(aEnds.xy, aEnds.zw, position.x) + mix(aOut.xy, aOut.zw, position.x) * side;
-    gl_Position = projectionMatrix * viewMatrix * vec4(at, 0.0, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 0.0, 1.0);
   }
 `;
 const fragmentShader = /* glsl */ `
   uniform vec4 uPhase;
+  uniform float uStrength;
   varying vec3 vColour;
   void main() {
-    gl_FragColor = vec4(vColour, uPhase.z);
+    gl_FragColor = vec4(vColour, uPhase.z * uStrength);
   }
 `;
 

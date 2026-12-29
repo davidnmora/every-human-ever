@@ -30,6 +30,15 @@ export type Lines = LinesHead & {
 
 export const PER_UNIT = 64;
 
+/** Years at which places on a mother line are given, latest first: close together where people crossed oceans, then every 1,000. */
+export function lineYears(until: number): number[] {
+  const years = [];
+  for (let year = 2000; year > 1500; year -= 50) years.push(year);
+  years.push(1500);
+  for (let year = 1000; year >= until; year -= 1000) years.push(year);
+  return years;
+}
+
 export function parseLines(head: LinesHead, buffer: ArrayBuffer): Lines {
   const { count: n, samples: m } = head;
   if (head.version !== 1) throw new Error(`lines.json has version ${head.version}`);

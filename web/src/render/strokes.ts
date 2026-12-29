@@ -18,6 +18,8 @@ export type Frame = {
   least: number;
   /** Nothing further back than this is drawn. */
   until?: number;
+  /** How far the pieces that are not marked fade behind those that are, 0 to 1. */
+  single?: number;
 };
 
 const place = /* glsl */ `
@@ -40,6 +42,7 @@ const uniforms = () => ({
   uLeast: { value: 1 },
   uStrength: { value: 1 },
   uUntil: { value: -1e9 },
+  uSingle: { value: 0 },
   uGround: { value: GROUND },
   uInk: { value: INK },
   uSize: { value: new THREE.Vector2(1, 1) },
@@ -55,11 +58,12 @@ function apply(mesh: THREE.Mesh, frame: Frame) {
   u.uLeast.value = frame.least;
   u.uStrength.value = frame.strength;
   u.uUntil.value = frame.until ?? -1e9;
+  u.uSingle.value = frame.single ?? 0;
   mesh.visible = frame.strength > 0.004;
 }
 
 /** One piece of a line: x, year, depth, width at both ends, and its colour. */
-export type Stroke = { a: [number, number, number, number]; b: [number, number, number, number]; colour: THREE.Color };
+export type Stroke = { a: [number, number, number, number]; b: [number, number, number, number]; colour: THREE.Color; marked?: boolean };
 
 /** Many straight pieces of line, with round ends so that they join up. */
 export class Strokes {
@@ -75,6 +79,8 @@ export class Strokes {
     const material = new THREE.ShaderMaterial({
       uniforms: uniforms(),
       side: THREE.DoubleSide,
+      // Solid all the same, but so it comes after the outlines of the map, which are not.
+      transparent: onTop,
       depthTest: !onTop,
       depthWrite: !onTop,
       vertexShader: /* glsl */ `
@@ -82,6 +88,8 @@ export class Strokes {
         attribute vec4 aFrom;
         attribute vec4 aTo;
         attribute vec3 aColour;
+        attribute float aMark;
+        uniform float uSingle;
         varying vec3 vColour;
         varying vec3 vAt;       // along in radii, across, length in radii
         varying float vYear;
@@ -104,7 +112,10 @@ export class Strokes {
           vColour = aColour;
           // Lines thinner than the least width are paler instead.
           vSolid = clamp(0.45 + 0.55 * wanted / (uLeast * unit), 0.0, 1.0);
+          vSolid *= mix(1.0 - 0.86 * uSingle, 1.0, aMark);
           gl_Position = projectionMatrix * view;
+          // Marked pieces come before the others, and keep their order among themselves.
+          if (uSingle > 0.01) gl_Position.z = mix(gl_Position.z, -gl_Position.w, 0.5 * aMark);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -133,6 +144,7 @@ export class Strokes {
   set(strokes: Stroke[]) {
     const { geometry } = this.mesh;
     const [from, to, colour] = [new Float32Array(strokes.length * 4), new Float32Array(strokes.length * 4), new Uint8Array(strokes.length * 3)];
+    const marks = Uint8Array.from(strokes, (stroke) => Number(!!stroke.marked));
     strokes.forEach(({ a, b, colour: c }, i) => {
       from.set(a, 4 * i);
       to.set(b, 4 * i);
@@ -141,6 +153,7 @@ export class Strokes {
     geometry.dispose();
     geometry.setAttribute('aFrom', new THREE.InstancedBufferAttribute(from, 4));
     geometry.setAttribute('aTo', new THREE.InstancedBufferAttribute(to, 4));
+    geometry.setAttribute('aMark', new THREE.InstancedBufferAttribute(marks, 1));
     geometry.setAttribute('aColour', new THREE.InstancedBufferAttribute(colour, 3, true));
     geometry.instanceCount = strokes.length;
   }
@@ -163,6 +176,7 @@ export class Dots {
     geometry.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       uniforms: uniforms(),
+      transparent: true,
       depthTest: false,
       depthWrite: false,
       vertexShader: /* glsl */ `
