@@ -17,6 +17,6 @@ addEventListener('message', ({ data }: MessageEvent<Start | Region>) => {
     return;
   }
   const batch = build!(data);
-  const { x, y, t, px, py, pt, years, look, cell, who } = batch;
-  postMessage(batch, { transfer: [x, y, t, px, py, pt, years, look, cell, who].map((a) => a.buffer as ArrayBuffer) });
+  const { x, y, px, py, years, look, cell, who } = batch;
+  postMessage(batch, { transfer: [x, y, px, py, years, look, cell, who].map((a) => a.buffer as ArrayBuffer) });
 });

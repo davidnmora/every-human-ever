@@ -36,7 +36,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - River: its cross-section is half an ellipse whose area is the population, one person per square unit; continents lie side by side. Time and width zoom at different rates, or a life would be thousands of times longer than the screen.
 - Zooming: marks are built in a worker around the lane in focus, with positions relative to it, so precision never runs out. A new level starts out lying on its parents and splits apart, so nothing pops. A flight waits if the next level is not ready.
 - Coming closer, the view follows the focused lane and sinks to its depth; what lies above is cut away. Threads get thinner so the figures can be seen. Figures are the people alive in the year in focus, sized by age.
-- David's feedback on the river: equal years is the default, there is no random-person button (click a thread, then "Zoom in on them"), and the small map shows the hexagon map of the year in focus, bottom left.
+- David's feedback on the river: equal lengths are always equal years (an equal-births option made no sense to him, so it is gone; this overrides `PLAN.md`), there is no random-person button (click a thread, then "Zoom in on them"), and the small map shows the hexagon map of the year in focus, bottom left.
 - No UI framework so far. Reconsider Svelte in phase 8, when four pages share navigation, cards and controls; `model/` and `render/` would not change.
 
 ## Known limits

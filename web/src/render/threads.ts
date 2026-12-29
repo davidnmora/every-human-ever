@@ -9,15 +9,13 @@ export const BEND_SPAN = 4;
 const place = /* glsl */ `
   attribute vec4 aX;      // distance from the lane at four moments from birth to death
   attribute vec4 aY;      // depth below the lane
-  attribute vec4 aT;      // people born since the batch's origin
   attribute vec4 aPX;     // the same for the mark this one splits off from
   attribute vec4 aPY;
-  attribute vec4 aPT;
   attribute vec4 aYears;  // birth and age in years, then the parent's
   attribute vec4 aLook;   // colour, parent's colour, fullness, parent's fullness
   uniform float uSplit;   // 0: all ten children lie on their parent, 1: they are apart
   uniform float uScale;   // units across per person-width
-  uniform vec3 uTime;     // offset, scale of births, scale of years
+  uniform vec2 uTime;     // offset, scale of years
   uniform float uRadius;  // of a full mark, in scene units
   uniform float uParentRadius;
   uniform sampler2D uBend;
@@ -29,8 +27,8 @@ const place = /* glsl */ `
                   -u * (u - 1.0) * (u - 3.0) / 2.0, u * (u - 1.0) * (u - 2.0) / 6.0);
     return dot(v, w);
   }
-  float along(vec4 births, vec2 years, float s) {
-    return uTime.x + curve(births, s) * uTime.y + (years.x + years.y * s / 3.0) * uTime.z;
+  float along(vec2 years, float s) {
+    return uTime.x + (years.x + years.y * s / 3.0) * uTime.y;
   }
   vec2 bend(float time) {
     float at = clamp((time / ${BEND_SPAN.toFixed(1)} * 0.5 + 0.5), 0.0, 1.0) * ${(BEND - 1).toFixed(1)};
@@ -41,8 +39,8 @@ const place = /* glsl */ `
   }
   /** Point s (0 to 3) of a life, in scene units: time to the right, depth down, across towards the viewer. */
   vec3 point(float s) {
-    vec3 own = vec3(along(aT, aYears.xy, s), -curve(aY, s) * uScale, curve(aX, s) * uScale);
-    vec3 parent = vec3(along(aPT, aYears.zw, s), -curve(aPY, s) * uScale, curve(aPX, s) * uScale);
+    vec3 own = vec3(along(aYears.xy, s), -curve(aY, s) * uScale, curve(aX, s) * uScale);
+    vec3 parent = vec3(along(aYears.zw, s), -curve(aPY, s) * uScale, curve(aPX, s) * uScale);
     vec3 p = mix(parent, own, uSplit);
     p.zy += bend(p.x);
     return p;
@@ -203,7 +201,7 @@ export type Frame = {
   fill: number;
   /** Scene units per person-width. */
   scale: number;
-  time: [offset: number, births: number, years: number];
+  time: [offset: number, years: number];
   sight: [time: number, across: number, down: number, up: number];
   /** Scene units per pixel at distance 1. */
   pixel: number;
@@ -235,7 +233,7 @@ export class Threads {
     const colourTexture = new THREE.DataTexture(colours, 256, 1);
     colourTexture.needsUpdate = true;
     this.uniforms = {
-      uSplit: { value: 1 }, uScale: { value: 1 }, uTime: { value: new THREE.Vector3() }, uRadius: { value: 1 },
+      uSplit: { value: 1 }, uScale: { value: 1 }, uTime: { value: new THREE.Vector2() }, uRadius: { value: 1 },
       uParentRadius: { value: 1 }, uBend: { value: this.bendTexture }, uColours: { value: colourTexture },
       uSight: { value: new THREE.Vector4() }, uPixel: { value: 1 }, uChosen: { value: -1 }, uNow: { value: 0 }, uToday: { value: 9 },
       uPresent: { value: 0 }, uGround: { value: GROUND }, uInk: { value: INK },
@@ -262,8 +260,8 @@ export class Threads {
   show(batch: Batch) {
     this.batch = batch;
     const shared: [string, Float32Array | Uint8Array, boolean][] = [
-      ['aX', batch.x, false], ['aY', batch.y, false], ['aT', batch.t, false],
-      ['aPX', batch.px, false], ['aPY', batch.py, false], ['aPT', batch.pt, false],
+      ['aX', batch.x, false], ['aY', batch.y, false],
+      ['aPX', batch.px, false], ['aPY', batch.py, false],
       ['aYears', batch.years, false], ['aLook', batch.look, true],
     ];
     const attributes = shared.map(([name, data, unit]) => [name, new THREE.InstancedBufferAttribute(data, 4, unit)] as const);

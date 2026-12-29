@@ -70,27 +70,12 @@ const last = people.end - 0.01;
 const focus: { year: number; lane: Lane } = { year: 1, lane: { c: 0, across: 0.5, below: 0 } };
 /** 0: all of history. 1: one person. */
 let zoom = 0;
-/** 0: equal lengths hold equal births. 1: equal years. */
-let axis = 1;
-let axisGoal = 1;
 let chosen: Id | null = null;
 let dirty = true;
 
 /** Place along the river, 0 to 1. */
-function along(year: number): number {
-  return (1 - axis) * (people.bornBy(year) / people.total) + axis * ((year - people.start) / (people.end - people.start));
-}
-function yearAt(place: number): number {
-  if (axis === 0) return people.yearOf(place * people.total);
-  if (axis === 1) return people.start + place * (people.end - people.start);
-  let [low, high] = [people.start - 5e4, people.end + 5e3];
-  for (let i = 0; i < 44; i++) {
-    const middle = (low + high) / 2;
-    if (along(middle) < place) low = middle;
-    else high = middle;
-  }
-  return (low + high) / 2;
-}
+const along = (year: number) => (year - people.start) / (people.end - people.start);
+const yearAt = (place: number) => people.start + place * (people.end - people.start);
 
 const WIDE = Math.max(...people.periods.map((y) => stream.halfWidth(y))) / WIDEST;
 
@@ -317,13 +302,9 @@ function draw() {
     threads.frame({
       split: split * split * (3 - 2 * split),
       scale: 1 / look.across,
-      time: [
-        (along(batch.origin) - look.middle) / look.length,
-        (1 - axis) / (people.total * look.length),
-        axis / ((people.end - people.start) * look.length),
-      ],
       fill: lerp(0.42, 0.13, smooth(0.75, 0.97, zoom)),
       sight: [SIGHT[0], SIGHT[1], Math.min(SIGHT[2], batch.region.depth / MARGIN / look.across), regionAbove(1, batch.region.level) / look.across],
+      time: [(along(batch.origin) - look.middle) / look.length, 1 / ((people.end - people.start) * look.length)],
       pixel: (2 * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight,
       now,
       today: (along(TODAY) - look.middle) / look.length,
@@ -403,8 +384,7 @@ function write(look: Look, reach: number) {
   const [from, to] = [Math.max(people.start, yearAt(look.middle - 1.2 * look.length)), Math.min(people.end, yearAt(look.middle + 1.2 * look.length))];
   for (const every of STEPS) {
     if ((to - from) / every > 40) break;
-    // On an even axis a step fits everywhere or nowhere.
-    if (axis === 1 && (every / (to - from)) * (upright ? innerHeight * 0.6 : innerWidth) < gap) break;
+    if ((every / (to - from)) * (upright ? innerHeight * 0.6 : innerWidth) < gap) break;
     for (let y = Math.ceil(from / every) * every; y <= to; y += every) tick(y, yearLabel(y));
   }
   for (let i = used; i < ticks.length; i++) ticks[i].hidden = true;
@@ -600,8 +580,7 @@ function pick(px: number, py: number): Id | null {
   const spot = (m: number, s: number) => {
     const at = 4 * m + s;
     const years = batch.years[4 * m] + (batch.years[4 * m + 1] * s) / 3;
-    const time =
-      offset + ((1 - axis) * batch.t[at]) / (people.total * look.length) + (axis * years) / ((people.end - people.start) * look.length);
+    const time = offset + years / ((people.end - people.start) * look.length);
     const [side, up] = bendAt(time);
     return [time, up - batch.y[at] / look.across, batch.x[at] / look.across + side] as const;
   };
@@ -642,14 +621,6 @@ $('#card-zoom').addEventListener('click', () => {
   describe();
 });
 $('#card-close').addEventListener('click', () => choose(null));
-for (const button of document.querySelectorAll<HTMLButtonElement>('#axis button')) {
-  button.addEventListener('click', () => {
-    for (const b of document.querySelectorAll('#axis button')) b.setAttribute('aria-pressed', String(b === button));
-    axisGoal = button.value === 'years' ? 1 : 0;
-    if (stillness.matches) axis = axisGoal;
-    dirty = true;
-  });
-}
 const about = $<HTMLDialogElement>('#about');
 $('#about-total').textContent = count(people.bornBy(2025));
 $('#about-open').addEventListener('click', () => about.showModal());
@@ -695,11 +666,6 @@ function tick(time: number) {
   const dt = Math.min(0.1, (time - before) / 1000);
   before = time;
   fly(dt);
-  if (axis !== axisGoal) {
-    const move = dt / 2.2;
-    axis = Math.abs(axisGoal - axis) <= move ? axisGoal : axis + Math.sign(axisGoal - axis) * move;
-    dirty = true;
-  }
   const look = lookFrom(zoom);
   const wanted = detail(look);
   request(look, wanted.level);

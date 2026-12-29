@@ -31,13 +31,11 @@ export type Batch = {
   region: Region;
   origin: number;
   count: number;
-  /** POINTS numbers per mark: distance from the lane, depth below it, and people born since `origin`. */
+  /** POINTS numbers per mark: distance from the lane, and depth below it. */
   x: Float32Array;
   y: Float32Array;
-  t: Float32Array;
   px: Float32Array;
   py: Float32Array;
-  pt: Float32Array;
   /** Birth and age, then the parent's. Births are relative to `origin`. */
   years: Float32Array;
   /** Country (or 250 + continent), the parent's, and how full the mark and its parent are, of 255. */
@@ -112,16 +110,15 @@ export function buildMarks(people: People, stream: Stream, countries: Countries,
   const make = (per: number) => new Float32Array(count * per);
   const batch: Batch = {
     region, origin: middle, count,
-    x: make(POINTS), y: make(POINTS), t: make(POINTS), px: make(POINTS), py: make(POINTS), pt: make(POINTS),
+    x: make(POINTS), y: make(POINTS), px: make(POINTS), py: make(POINTS),
     years: make(4), look: new Uint8Array(count * 4), cell: new Uint16Array(count * 2), who: new Float64Array(count),
   };
-  const bornAtOrigin = people.bornBy(middle);
 
-  type Placed = { x: number[]; y: number[]; t: number[]; born: number; age: number; country: number };
+  type Placed = { x: number[]; y: number[]; born: number; age: number; country: number };
   const place = (id: Id): Placed => {
     const p = people.person(id);
     const out: Placed = {
-      x: [], y: [], t: [], born: p.born - middle, age: p.age,
+      x: [], y: [], born: p.born - middle, age: p.age,
       country: countries.of(id.c, p.across, p.born),
     };
     if (out.country < 0) out.country = 250 + id.c;
@@ -132,7 +129,6 @@ export function buildMarks(people: People, stream: Stream, countries: Countries,
       const middle = stream.x(year, lane.c, lane.across);
       out.x.push(x - middle);
       out.y.push(p.below * stream.depth(year, x) - lane.below * stream.depth(year, middle));
-      out.t.push(people.bornBy(year) - bornAtOrigin);
     }
     return out;
   };
@@ -157,10 +153,8 @@ export function buildMarks(people: People, stream: Stream, countries: Countries,
     if (gone(own) && gone(parent!)) continue;
     batch.x.set(own.x, at * POINTS);
     batch.y.set(own.y, at * POINTS);
-    batch.t.set(own.t, at * POINTS);
     batch.px.set(parent!.x, at * POINTS);
     batch.py.set(parent!.y, at * POINTS);
-    batch.pt.set(parent!.t, at * POINTS);
     batch.years.set([own.born, own.age, parent!.born, parent!.age], at * 4);
     const full = Math.sqrt(people.weight(c, k, level, mark) / TEN[level]);
     const parentFull = Math.sqrt(people.weight(c, k, level + 1, above) / TEN[level + 1]);
@@ -173,8 +167,8 @@ export function buildMarks(people: People, stream: Stream, countries: Countries,
   const cut = <T extends Float32Array | Uint8Array | Uint16Array | Float64Array>(a: T, per: number) => a.slice(0, count * per) as T;
   return {
     region, origin: middle, count,
-    x: cut(batch.x, POINTS), y: cut(batch.y, POINTS), t: cut(batch.t, POINTS),
-    px: cut(batch.px, POINTS), py: cut(batch.py, POINTS), pt: cut(batch.pt, POINTS),
+    x: cut(batch.x, POINTS), y: cut(batch.y, POINTS),
+    px: cut(batch.px, POINTS), py: cut(batch.py, POINTS),
     years: cut(batch.years, 4), look: cut(batch.look, 4), cell: cut(batch.cell, 2), who: cut(batch.who, 1),
   };
 }

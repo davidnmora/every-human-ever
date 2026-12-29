@@ -23,7 +23,7 @@ The hex map comes first because the map tree is that map stacked through time: c
 
 **People are computed, not downloaded.** The site loads only counts per place and period. A fixed formula turns each count into individuals, so the same person is in the same spot on every visit. Counts are split from parent to child so that every zoom level adds up to the same total.
 
-**The time axis needs bending.** On an even scale, nearly all of the height is a hair-thin trunk. The default gives equal height to equal numbers of births, and a switch morphs to even time. That morph is a good video moment.
+**The time axis is even.** Equal lengths are equal years, so most of history is a thin trunk. Bending time to give births equal room was tried on the river and dropped as confusing.
 
 **Close up**, a mark becomes a simple 3D figure with approximate birth year, region and lifespan, labelled as simulated.
 
