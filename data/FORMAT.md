@@ -60,3 +60,36 @@ Small maps are spread out, so that seas stay open. Australia, New Zealand, Madag
 another country, except Britain and Ireland.
 
 `data/layout-report.txt` lists how many hexagons appear, vanish and move at each step.
+
+## people.json (version 1)
+
+Births and lifespans by continent and period, from which the site computes every single person (`web/src/model/people.ts`).
+
+| Field | Meaning |
+|---|---|
+| `firstEstimate` | -10000. Counts before this year are schematic. |
+| `earlyBirths` | Everyone born before `firstEstimate`: a low guess, the one used, and a high one. |
+| `periods` | Boundaries of the periods: every 5,000 years to 10,000 BC, 250 to AD 1, 50 to 1700, then 5 to 2100. |
+| `alive` | Per continent (order as in `population.json`): people alive at each boundary. |
+| `births` | Per continent: births in each period. |
+| `life` | Per continent and period: 26 ages in tenths of years. A 25th of those born died between each pair. |
+
+**Births.** Rates per 1,000 people a year are the Population Reference Bureau's: 80 until AD 1, 60 from 1200 to 1650, 50 in
+1750, 40 from 1850 to 1900, with straight lines between. From 1950 they are the UN's births by country.
+
+**Lifespans** follow from births and population. Each continent is stepped year by year from 10,000 BC with every age
+counted, and mortality is set so that the known population is left. This makes average lives as short as the birth
+rates imply (about 12 years before AD 1, as PRB also says), and shorter still for those born before a collapse. Within a
+continent, lifespans do not vary by country.
+
+**Moving.** Life expectancy is capped (by the UN's figure from 1950). Where that leaves too few people, others moved in.
+They are counted once, on the continent they moved to. Where they came from is a rough guess by century.
+
+**Before 10,000 BC** there is no usable count. The curve is ours: 0.3 million people in 150,000 BC, 0.5 in 70,000, 1 in
+50,000, 2.5 in 30,000, 3 in 20,000. It starts near a genetic estimate of 100,000 to 300,000 people about 130,000 years
+ago (Sjödin 2012) and stays inside published ranges (Hassan 1981; Kremer 1993; Gautney and Holliday 2015). Continents are
+settled from 52,000 BC (Asia), 48,000 (Oceania), 43,000 (Europe), 14,000 (North America) and 12,500 (South America), and
+their shares grow evenly from there. Several of these dates are disputed.
+
+**Total.** About 105 billion born by 2025, fewer than PRB's 117 billion: PRB assumes 300 million people in AD 1, our
+population source 232 million.

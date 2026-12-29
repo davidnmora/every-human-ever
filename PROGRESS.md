@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** David reacts to the steadier map, the falling hexagons and the growing chart. Then window 2, phases 4-5 (people model, river). Start with phase 4.
+**Next:** David reacts to the steadier map, the falling hexagons and the growing chart. Window 2 is under way: phase 4 is done, phase 5 (river) is next.
 
 Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year)
 
@@ -12,6 +12,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 
 - 2026-12-28, after phase 3: mass-death events on the timeline (`web/src/model/events.ts`) and a stretched/even time axis.
 - 2026-12-28, David's first feedback: steadier map, falling hexagons (`web/src/render/fallers.ts`), event cards on hover (`web/src/pages/hexmap/card.ts`), a chart that grows with time (the default), and one bar split by continent as the colour key (`continents.ts`).
+- 2026-12-28, phase 4: `pipeline/people.py` exports `people.json` (births and lifespans by continent and period). `web/src/model/`: `people.ts` (person from number, splitting), `hilbert.ts`, `stream.ts` (river cross-section), `marks.ts` (everyone in a box at a zoom level), `countries.ts`.
 
 ## Decisions
 - One public repo, several pages, deployed to GitHub Pages.
@@ -27,6 +28,10 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Look: pale ground, one hue per continent, a shade per country, dark outlines, Archivo in its wide cut. The population chart is the slider.
 - Events are solid if the data falls by more than 3% between the steps around them, hollow if not; a test checks this. Every toll is stated on its cited page. Playback does not stop at them; it slows down where one shows. Clicking a marker replays its steps and stops. The card floats and never moves the map.
 - Not marked: falls around 1800 and 1950 that come from the source switching datasets, and slow losses such as the Atlantic slave trade.
+- People model: births follow PRB's rates and the UN's; lifespans are solved for, so that the threads crossing a year are the people alive (within 7%, tested). Early lives average about 12 years because PRB's rates imply it.
+- Our total is 105 billion born by 2025, not PRB's 117: our source has fewer people in AD 1. Before 10,000 BC the curve is ours, 11 billion births with a range of 4 to 26.
+- A person is continent, period and number; their place comes from a Hilbert curve, so any run of ten is a clump. Every mark is one real (simulated) person standing for the rest, and one of its ten children is the same person. Changing `people.json` or the hashes changes who everyone is.
+- People who changed continent are counted once, where they moved to.
 
 ## Known limits
 - The source smooths over the 1918 flu, both world wars and the 1870s famines, so they do not show. Several event sources are Wikipedia; worth replacing before the video.
