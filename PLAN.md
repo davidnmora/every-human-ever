@@ -97,6 +97,20 @@ Each ends with a commit and an updated `PROGRESS.md`.
 | 8 | **Choose the lead.** Compare all three, link them, polish. | One landing view chosen. |
 | 9 | **Recording mode.** Scripted camera paths, vertical framing, frame-by-frame export. | A clean clip exports with no interface showing. |
 
+### Context windows
+
+Start each window fresh from `PLAN.md` and `PROGRESS.md`. Run its phases without stopping, then stop for review.
+
+| Window | Phases | Why stop there |
+|---|---|---|
+| 1 | 1-3: data, hexagon layouts, live hexagon map | David reacts to the look |
+| 2 | 4-5: people model, river | Proves the zoom from all of history to one person |
+| 3 | 6: map tree | The biggest visual piece |
+| 4 | 7: family tree | Its own hard problem: mother lines meeting at Eve |
+| 5 | 8-9: choose the lead, recording mode | Needs David's pick first |
+
+If a window fills up early, finish the phase, update `PROGRESS.md` and clear.
+
 Later: other apes and the age of the Earth for scale, climate and farming markers, places of inferred ancestors.
 
 ## 8. Main risks

@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Phase 1 (population data).
+**Next:** Window 1, phases 1-3 (population data, hexagon layouts, live hexagon map). Start with phase 1.
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
