@@ -20,8 +20,6 @@ export type Catastrophe = {
   visible: boolean;
   /** For events that are not visible: why not. */
   why?: string;
-  /** Playback stops here for a moment. */
-  stop?: boolean;
   /** Which marker wins where there is not room for all. 1 is first. */
   rank: number;
   /** Put the name to the left of the marker, to leave room for the next one. */
@@ -43,7 +41,7 @@ export const CATASTROPHES: Catastrophe[] = [
     name: 'Fall of Han China', when: '184 to 280', start: 184, end: 280, from: 200, to: 300,
     countries: ['CHN'], region: 'China',
     toll: 'Rebellion, war, famine and epidemics. The census counted 56 million people under the Han and 16 million in 280. Much of that gap is people the state could no longer count, so there is no reliable death toll.',
-    visible: true, stop: true, rank: 4, sources: [wiki('Three_Kingdoms#Population')],
+    visible: true, rank: 4, sources: [wiki('Three_Kingdoms#Population')],
   },
   {
     name: 'Plague of Justinian', when: 'from 541', start: 541, end: 600, from: 500, to: 600,
@@ -62,20 +60,20 @@ export const CATASTROPHES: Catastrophe[] = [
     name: 'Mongol conquests', when: '1206 to 1279', start: 1206, end: 1279, from: 1200, to: 1300,
     countries: ['CHN', 'IRN', 'IRQ'], region: 'China, Iran and Iraq',
     toll: 'Often put at 40 to 60 million dead, but that figure rests on weak evidence. Historians agree on millions, and disagree on how much of China’s decline was death and how much was poor counting.',
-    visible: true, stop: true, rank: 5, sources: [wiki('Destruction_under_the_Mongol_Empire')],
+    visible: true, rank: 5, sources: [wiki('Destruction_under_the_Mongol_Empire')],
   },
   {
     name: 'Black Death', when: '1346 to 1353', start: 1346, end: 1353, from: 1300, to: 1400,
     continents: ['Europe'], region: 'Europe',
     toll: 'Bubonic plague killed up to 50 million people in Europe, 30% to 60% of everyone there, and many more in the Middle East and North Africa.',
-    visible: true, stop: true, rank: 1, nameBefore: true,
+    visible: true, rank: 1, nameBefore: true,
     sources: [{ label: 'Our World in Data', url: 'https://ourworldindata.org/historical-pandemics' }, wiki('Black_Death')],
   },
   {
     name: 'Colonisation of the Americas', short: 'Americas after 1492', when: '1492 to 1600', start: 1492, end: 1600, from: 1500, to: 1600,
     continents: ['North America', 'South America'], region: 'the Americas',
     toll: 'Diseases brought by Europeans, with war, enslavement and famine, killed about 90% of Indigenous people within a century. One study puts the population before 1492 at 60 million, within a range of 45 to 78 million.',
-    visible: true, stop: true, rank: 2,
+    visible: true, rank: 2,
     sources: [{ label: 'Koch and others, 2019', url: 'https://eprints.whiterose.ac.uk/id/eprint/154711/' }],
   },
   {
@@ -89,7 +87,7 @@ export const CATASTROPHES: Catastrophe[] = [
     name: 'Taiping Rebellion', when: '1850 to 1864', start: 1850, end: 1864, from: 1850, to: 1870,
     countries: ['CHN'], region: 'China',
     toll: 'One of the deadliest civil wars in history. The usual figure is 20 million dead, 5% to 10% of China’s people. Some estimates are higher.',
-    visible: true, stop: true, rank: 3,
+    visible: true, rank: 3,
     sources: [{ label: 'JSTOR Daily', url: 'https://daily.jstor.org/taiping-chinas-nineteenth-century-civil-war' }],
   },
   {

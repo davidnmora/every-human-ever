@@ -23,6 +23,7 @@ ROUNDS = 16
 # The sea shrinks more from east to west, which brings the continents closer together.
 SEA_SCALE = np.array([0.4, 0.6])
 SEA_STIFFNESS, SEA_PUSH, SEA_MIN = 0.008, 1.0, 0.25
+HOME = 1e-3  # pull of every point of the map towards its place in the home layout
 BLURS = (2.0, 1.2, 0.8)
 STEPS = 28
 
@@ -92,11 +93,14 @@ def flow(points, density):
     return np.stack([(p[:, 0] + 0.5) * CELL - HALF_W, (p[:, 1] + 0.5) * CELL - HALF_H], axis=1)
 
 
-def rubber_sheet(shapes, target):
+def rubber_sheet(shapes, target, home=None):
     """Stretch a grid so that each country is a scaled, upright copy of itself as nearly as its neighbours allow.
 
     Every grid edge inside a country wants to be `scale` times as long and to keep its direction. Sea edges are soft.
-    That is linear least squares. The scales are then nudged until the areas come out right.
+    That is linear least squares. The scales are then nudged until the areas come out right. `home` is the grid of
+    another map: a weak pull towards it keeps the continents in the same places at all times.
+
+    Returns the moved points and the grid.
     """
     p0 = shapes.points
     lo = p0.min(axis=0) - 0.15
@@ -127,10 +131,12 @@ def rubber_sheet(shapes, target):
                 shape=(len(i), n),
             ).tocsr()
             weighted = incidence.T.multiply(w).tocsr()
-            solve = factorized((weighted @ incidence + identity(n) * 1e-7).tocsc())
+            solve = factorized((weighted @ incidence + identity(n) * (1e-7 if home is None else HOME)).tocsc())
         s = np.concatenate([[0], scale])
         length = np.where(sea[:, None], SEA_SCALE, np.minimum(s[oi], s[oj])[:, None])
         rhs = weighted @ (rest * length)
+        if home is not None:
+            rhs = rhs + HOME * home
         grid = np.stack([solve(rhs[:, 0]), solve(rhs[:, 1])], axis=1)
         # Where the sea is being crushed or folded over, make it push back.
         along = ((grid[j] - grid[i]) * rest).sum(axis=1) / (rest**2).sum(axis=1)
@@ -139,18 +145,49 @@ def rubber_sheet(shapes, target):
         moved = np.stack([map_coordinates(grid[:, k].reshape(ny, nx), [q[:, 1], q[:, 0]], order=1) for k in (0, 1)], axis=1)
         ratio = target / np.maximum(shapes.areas(moved), 1e-9)
         scale = np.clip(scale * np.clip(ratio, 0.25, 4) ** 0.35, want / 4, want * 3)
-    return moved
+    return moved, grid
 
 
-def cartogram(shapes, people):
-    """`people` is one number per shapes.codes. Returns the moved points, scaled so that total land area is 1."""
-    land = shapes.areas(shapes.points).sum()
-    target = people / people.sum() * land
-    points = rubber_sheet(shapes, target)
-    points = points - (points.min(axis=0) + points.max(axis=0)) / 2
+def targets(shapes, people):
+    """Area each country should have, on a map with the land area of the real one."""
+    return people / people.sum() * shapes.areas(shapes.points).sum()
+
+
+def unit_area(shapes, points):
+    return points / np.sqrt(shapes.areas(points).sum())
+
+
+def home_grid(shapes, people):
+    """The layout that all other maps are held to, centred."""
+    points, grid = rubber_sheet(shapes, targets(shapes, people))
+    return grid - (points.min(axis=0) + points.max(axis=0)) / 2
+
+
+def sheet(shapes, people, home):
+    """First stage. `people` is one number per shapes.codes. Total land area comes out as 1."""
+    return unit_area(shapes, rubber_sheet(shapes, targets(shapes, people), home)[0])
+
+
+def steady(sheets, sigma):
+    """Take the jitter out of a series of maps by averaging each with its neighbours in time."""
+    sheets = np.array(sheets)
+    at = np.arange(len(sheets))
+    out = []
+    for k in at:
+        near = np.exp(-0.5 * ((at - k) / sigma) ** 2) * (abs(at - k) <= 3 * sigma)
+        # The same reach on both sides, so that the first and last maps are not pulled inwards.
+        near[abs(at - k) > min(k, at[-1] - k)] = 0
+        out.append(np.tensordot(near / near.sum(), sheets, axes=1))
+    return out
+
+
+def settle(shapes, points, people):
+    """Second stage: exact areas."""
+    target = targets(shapes, people)
+    points = unit_area(shapes, points) * np.sqrt(target.sum())
     for blur in BLURS:
         area = shapes.areas(points)
         density = np.clip(target / np.maximum(area, 1e-9), 0.3, 3)
         grid = shapes.raster(points, to_grid, (GRID_W, GRID_H))
         points = flow(points, gaussian_filter(np.concatenate([[1.0], density])[grid], blur, mode="nearest"))
-    return points / np.sqrt(shapes.areas(points).sum())
+    return unit_area(shapes, points)

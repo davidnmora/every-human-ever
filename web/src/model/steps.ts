@@ -13,7 +13,7 @@ export type Step = {
   /** People per country and per continent. */
   pop: number[];
   continents: number[];
-  /** Bounds of the hexagons. x and y are the centre. */
+  /** What the camera frames: it holds every hexagon, and changes slowly from step to step. x and y are the centre. */
   box: Box;
   /** The five most populous countries that have a hexagon of their own, largest first, each with a hexagon near its middle. */
   top: { country: number; x: number; y: number; hexagons: number }[];
@@ -24,7 +24,7 @@ export type Step = {
 };
 
 export function buildSteps(population: Population, layout: Layout): Step[] {
-  return layout.steps.map((year, k) => {
+  const steps = layout.steps.map((year, k) => {
     const i = population.years.indexOf(year);
     const pop = population.countries.map((c) => c.pop[i]);
     const continents = population.continents.map(() => 0);
@@ -85,4 +85,24 @@ export function buildSteps(population: Population, layout: Layout): Step[] {
       alone: [...pools.values()].filter((p) => !settled.has(p.continent)),
     };
   });
+  const boxes = calm(steps.map((s) => s.box), layout.scales);
+  return steps.map((s, k) => ({ ...s, box: boxes[k] }));
+}
+
+/** Smooth the bounds over time, so that one hexagon at the edge does not nudge the whole view. */
+function calm(boxes: Box[], scales: number[]): Box[] {
+  const REACH = 3;
+  const near = (k: number, reach: number) => boxes.map((_, i) => i).slice(Math.max(0, k - reach), k + reach + 1);
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  // Measured in map lengths, because the map itself grows.
+  const x = boxes.map((_, k) => mean(near(k, 2 * REACH).map((i) => boxes[i].x / scales[i])));
+  const y = boxes.map((_, k) => mean(near(k, 2 * REACH).map((i) => boxes[i].y / scales[i])));
+  const half = (centre: number[], at: 'x' | 'y', size: 'w' | 'h') => {
+    const needed = boxes.map((b, k) => (Math.abs(b[at] - centre[k] * scales[k]) + b[size] / 2) / scales[k]);
+    // The largest nearby, then the average of those: never less than what the step itself needs.
+    const largest = needed.map((_, k) => Math.max(...near(k, REACH).map((i) => needed[i])));
+    return largest.map((_, k) => mean(near(k, REACH).map((i) => largest[i])));
+  };
+  const [w, h] = [half(x, 'x', 'w'), half(y, 'y', 'h')];
+  return scales.map((s, k) => ({ x: x[k] * s, y: y[k] * s, w: 2 * w[k] * s, h: 2 * h[k] * s }));
 }

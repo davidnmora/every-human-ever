@@ -67,3 +67,16 @@ test('events: visible ones are falls in the data, the others are not', () => {
     assert.ok(e.visible || e.why, e.name);
   });
 });
+
+test('the camera holds every hexagon and moves slowly', () => {
+  steps.forEach((s, k) => {
+    const { x, y, w, h } = s.box;
+    const { q, r } = layout.at[k];
+    q.forEach((_, i) => {
+      assert.ok(Math.abs(hexX(q[i], r[i]) - x) <= w / 2 && Math.abs(hexY(r[i]) - y) <= h / 2, String(s.year));
+    });
+    if (!k) return;
+    const before = steps[k - 1].box;
+    assert.ok(Math.abs(x / layout.scales[k] - before.x / layout.scales[k - 1]) < 0.03, String(s.year));
+  });
+});

@@ -16,7 +16,7 @@ from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
 import population
-from cartogram import Shapes, cartogram
+from cartogram import Shapes, home_grid, settle, sheet, steady
 from paths import OUT, ROOT
 
 PEOPLE_PER_HEX = 1_000_000
@@ -27,6 +27,10 @@ SHADES = 6
 OWN = 0.2  # millions a country needs for a hexagon of its own
 POOLED = 0.1  # millions the rest of a continent needs for a last, partly filled hexagon
 FULL = 0.95  # from here on a hexagon counts as full
+STEADY = 1.6  # time steps over which the stretched maps are averaged
+ANCHOR = 1970  # every map is held to this one, and layouts are built outwards from it, each holding on to the one before
+HOLD = 0.8  # what it is worth to keep a hexagon where it was; a cell wholly outside its country costs 1 more than one inside
+FAR = 4  # hexagon widths; rather than travel further inside its country, a hexagon goes and another appears
 # Islands that must not touch another country, except the ones named.
 ISLANDS = {"AUS": set(), "NZL": set(), "MDG": set(), "JPN": set(), "GBR": {"IRL"}}
 
@@ -84,8 +88,24 @@ def nearest_hex(p):
     return rq.astype(int), rr.astype(int)
 
 
-def fill(shapes, points, seats, extra_reach=0, avoid=()):
-    """Give each country exactly `seats` lattice cells, as close to its shape as possible. Returns (country, q, r)."""
+def shift(a, b):
+    """The lattice step (q, r) that lays most of cells `a` onto cells `b`. Both are arrays of (q, r)."""
+    there = set(map(tuple, b.tolist()))
+    move = hex_centre(b[:, 0], b[:, 1]).mean(axis=0) - hex_centre(a[:, 0], a[:, 1]).mean(axis=0)
+    q, r = (int(v) for v in nearest_hex(move))
+
+    def score(v):
+        kept = sum((x + v[0], y + v[1]) in there for x, y in a.tolist())
+        return -kept, math.dist(hex_centre(*v), move)
+
+    return min(((q + i, r + j) for i in range(-3, 4) for j in range(-3, 4) if abs(i + j) <= 3), key=score)
+
+
+def fill(shapes, points, seats, extra_reach=0, avoid=(), held=None):
+    """Give each country exactly `seats` lattice cells, as close to its shape as possible. Returns (country, q, r).
+
+    `held` is the layout of the neighbouring step. Each country moves as one block where it can, and changes at its edges.
+    """
     lo = points.min(axis=0) - 6
     size = np.ceil((points.max(axis=0) + 6 - lo) * PIXELS).astype(int)
     image = shapes.raster(points, lambda p: (p - lo) * PIXELS, tuple(int(v) for v in size))
@@ -123,6 +143,26 @@ def fill(shapes, points, seats, extra_reach=0, avoid=()):
                 c += 0.15 * math.hypot(x - middle[0], y - middle[1])
             cost[key] = c
 
+    if held is not None:
+        # First lay each country's old block where it covers the new shape best, then make those cells cheap.
+        old, options = {}, {}
+        for k, a, b in held.tolist():
+            old.setdefault(k, []).append((a, b))
+        for (cell, k), c in cost.items():
+            if k in old:
+                options.setdefault(k, {})[(cell // span - span // 2, cell % span - span // 2)] = c
+        for k, block in old.items():
+            if k not in options:
+                continue
+            inside = np.array([c for c, v in options[k].items() if v < 0.5] or list(options[k]))
+            move = hex_centre(inside[:, 0], inside[:, 1]).mean(axis=0) - hex_centre(*np.array(block).T).mean(axis=0)
+            q0, r0 = (int(v) for v in nearest_hex(move))
+            tries = [(q0 + i, r0 + j) for i in range(-2, 3) for j in range(-2, 3) if abs(i + j) <= 2]
+            dq, dr = min(tries, key=lambda v: (sum(min(4, options[k].get((a + v[0], b + v[1]), 4)) for a, b in block), v))
+            for a, b in block:
+                key = ((a + dq + span // 2) * span + b + dr + span // 2, k)
+                if key in cost:
+                    cost[key] -= HOLD
     for key in avoid:
         if key in cost:
             cost[key] += 20
@@ -141,7 +181,7 @@ def fill(shapes, points, seats, extra_reach=0, avoid=()):
     )
     if result.status == 2 and extra_reach < 12:
         # Squeezed between neighbours: look further out.
-        return fill(shapes, points, seats, extra_reach + 3, avoid)
+        return fill(shapes, points, seats, extra_reach + 3, avoid, held)
     if not result.success:
         raise RuntimeError(result.message)
     chosen = pairs[result.x > 0.5]
@@ -191,12 +231,12 @@ def touching_islands(layout, codes):
     return out
 
 
-def fill_apart(shapes, points, seats):
+def fill_apart(shapes, points, seats, held=None):
     """`fill`, repeated with the offending cells ruled out until no island touches another country."""
     avoid = set()
     best = None
     for attempt in range(8):
-        layout = close_holes(fill(shapes, points, seats, 1.5 * (attempt > 0), avoid))
+        layout = close_holes(fill(shapes, points, seats, 1.5 * (attempt > 0), avoid, held))
         touching = touching_islands(layout, shapes.codes)
         if best is None or len(touching) < len(best[1]):
             best = layout, touching
@@ -209,29 +249,46 @@ def fill_apart(shapes, points, seats):
 _shapes = None
 
 
-def layout_step(job):
+def shared_shapes():
+    """One copy per process."""
     global _shapes
     _shapes = _shapes or Shapes()
-    millions, seats = job
-    # Areas follow the hexagons to be placed, so that partly filled ones get their room too.
-    points = cartogram(_shapes, np.where(seats > 0, seats, np.minimum(millions, 0.05))) * map_scale(seats.sum())
-    return fill_apart(_shapes, points, seats)
+    return _shapes
+
+
+def sheet_step(job):
+    return sheet(shared_shapes(), *job)
+
+
+def settle_step(job):
+    return settle(shared_shapes(), *job)
+
+
+def chain(jobs):
+    """Layouts for steps that follow one another in either direction, each holding on to the one before."""
+    out = []
+    for points, seats in jobs:
+        out.append(fill_apart(shared_shapes(), points, seats, out[-1] if out else None))
+    return out
 
 
 def match(job):
-    """For each country, pair hexagons of two steps so that they travel least, measured on maps of equal size.
+    """For each country, pair the hexagons of two steps. The block moves as one, and only what is left over travels.
 
     Returns, for each hexagon of the later step, its index in the earlier one, or -1 if it is new.
     """
     before, after = job
     back = np.full(len(after), -1)
-    pa = hex_centre(before[:, 1], before[:, 2]) / map_scale(len(before))
-    pb = hex_centre(after[:, 1], after[:, 2]) / map_scale(len(after))
     for k in np.intersect1d(before[:, 0], after[:, 0]):
         a, b = np.flatnonzero(before[:, 0] == k), np.flatnonzero(after[:, 0] == k)
-        d = ((pa[a][:, None] - pb[b][None]) ** 2).sum(axis=2)
-        i, j = linear_sum_assignment(d)
-        back[b[j]] = a[i]
+        v = shift(before[a, 1:], after[b, 1:])
+        pa = hex_centre(before[a, 1] + v[0], before[a, 2] + v[1])
+        pb = hex_centre(after[b, 1], after[b, 2])
+        d = np.linalg.norm(pa[:, None] - pb[None], axis=2) / math.sqrt(3)
+        # Capped, so that staying put always comes first; small countries never lose a hexagon to this.
+        i, j = linear_sum_assignment(np.minimum(d, FAR + 1))
+        near = (d[i, j] <= FAR) | (min(len(a), len(b)) < 8)
+        back[b[j[near]]] = a[i[near]]
     return back
 
 
@@ -249,8 +306,17 @@ def build():
         seats, full, pooled = allocate(millions, continent)
         jobs.append((millions, seats))
         fills.append(np.rint(full * 100).astype(int) + 128 * pooled)
+    # Areas follow the hexagons to be placed, so that partly filled ones get their room too.
+    people = [np.where(seats > 0, seats, np.minimum(millions, 0.05)) for millions, seats in jobs]
     with ProcessPoolExecutor(max(1, os.cpu_count() - 3)) as pool:
-        layouts = list(pool.map(layout_step, jobs[::-1]))[::-1]
+        home = home_grid(Shapes(), people[steps.index(ANCHOR)])
+        sheets = steady(list(pool.map(sheet_step, [(p, home) for p in people])), STEADY)
+        maps = pool.map(settle_step, zip(sheets, people))
+        ready = [(points * map_scale(seats.sum()), seats) for points, (_, seats) in zip(maps, jobs)]
+        anchor = steps.index(ANCHOR)
+        # Both chains start with the same layout, so they meet.
+        earlier, later = pool.map(chain, [ready[anchor::-1], ready[anchor:]])
+        layouts = earlier[:0:-1] + later
         links = list(pool.map(match, zip(layouts[:-1], layouts[1:])))
     # Chain the links into slots: one slot is one hexagon for as long as it exists.
     slots = [np.arange(len(layouts[0]))]

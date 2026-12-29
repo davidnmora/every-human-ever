@@ -10,7 +10,12 @@ const TICKS = {
 };
 export type Axis = keyof typeof TICKS;
 const MORPH_MS = 700;
-const LINES = [5e9, 10e9];
+/** Room above the highest value. */
+const HEADROOM = 1.06;
+/** `full` shows everything. `growing` shows only what is behind the playhead, as tall as the chart allows. */
+export type Reach = 'full' | 'growing';
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The population chart, which is also the slider. The time axis is either stretched (equal steps) or even (years). */
 export class Timeline {
@@ -25,6 +30,13 @@ export class Timeline {
   private axis: Axis = 'stretched';
   /** 0 is the stretched axis, 1 the even one. In between while it morphs. */
   private even = 0;
+  private reach: Reach = 'full';
+  /** 0 shows the full timeline, 1 only the past. In between while it morphs. */
+  private growing = 0;
+  private width = 0;
+  private height = 0;
+  /** Highest value up to each step, UN range included. */
+  private readonly highest: number[];
   /** Called whenever positions along the axis have changed. */
   onLayout: () => void = () => {};
 
@@ -34,6 +46,11 @@ export class Timeline {
     this.population = population;
     this.canvas = root.querySelector('canvas')!;
     this.playhead = root.querySelector('#playhead')!;
+    let most = 0;
+    this.highest = steps.map((s) => {
+      const i = population.range.years.indexOf(s.year);
+      return (most = Math.max(most, s.world, i < 0 ? 0 : population.range.high95[i]));
+    });
     root.setAttribute('aria-valuemin', '0');
     root.setAttribute('aria-valuemax', String(steps.length - 1));
 
@@ -62,7 +79,9 @@ export class Timeline {
   }
 
   set(at: number, label: string) {
+    const moved = at !== this.at;
     this.at = at;
+    if (moved && this.growing > 0) this.draw();
     this.playhead.style.left = `${100 * this.share(at)}%`;
     this.root.setAttribute('aria-valuenow', String(Math.round(at)));
     this.root.setAttribute('aria-valuetext', label);
@@ -70,17 +89,43 @@ export class Timeline {
 
   setAxis(axis: Axis, animate: boolean) {
     this.axis = axis;
-    const from = this.even;
-    const to = axis === 'even' ? 1 : 0;
+    this.morph(this.even, axis === 'even' ? 1 : 0, animate, () => this.axis === axis, (v) => {
+      this.even = v;
+      this.onLayout();
+    });
+  }
+
+  setReach(reach: Reach, animate: boolean) {
+    this.reach = reach;
+    this.morph(this.growing, reach === 'growing' ? 1 : 0, animate, () => this.reach === reach, (v) => (this.growing = v));
+  }
+
+  private morph(from: number, to: number, animate: boolean, wanted: () => boolean, apply: (value: number) => void) {
     const start = performance.now();
     const frame = (now: number) => {
-      if (this.axis !== axis) return;
+      if (!wanted()) return;
       const t = animate ? Math.min(1, Math.max(0, (now - start) / MORPH_MS)) : 1;
-      this.even = from + (to - from) * t * t * (3 - 2 * t);
+      apply(from + (to - from) * t * t * (3 - 2 * t));
       this.draw();
       if (t < 1) requestAnimationFrame(frame);
     };
     frame(start);
+  }
+
+  /** Call when the space for the chart has changed. */
+  resize() {
+    ({ width: this.width, height: this.height } = this.root.getBoundingClientRect());
+    this.draw();
+    this.onLayout();
+  }
+
+  /** The value at the top of the chart. */
+  private ceiling(): number {
+    const all = this.highest.at(-1)!;
+    const k = Math.min(this.steps.length - 2, Math.floor(this.at));
+    const past = this.highest[k] + (this.highest[k + 1] - this.highest[k]) * (this.at - k);
+    // Morph by ratio: the two can be a thousand times apart.
+    return HEADROOM * all * (past / all) ** this.growing;
   }
 
   /** Where a position in steps falls along the axis, from 0 to 1. */
@@ -112,7 +157,7 @@ export class Timeline {
   }
 
   draw() {
-    const { width, height } = this.root.getBoundingClientRect();
+    const { width, height } = this;
     const ratio = devicePixelRatio;
     this.canvas.width = Math.round(width * ratio);
     this.canvas.height = Math.round(height * ratio);
@@ -121,9 +166,17 @@ export class Timeline {
     const style = getComputedStyle(this.root);
     const { range } = this.population;
     const floor = height - AXIS;
+    const ceiling = this.ceiling();
     const x = (at: number) => this.share(at) * width;
-    const y = (n: number) => floor - (n / Math.max(...range.high95)) * (floor - 4);
+    const y = (n: number) => floor - (n / ceiling) * floor;
     const now = x(this.position(this.population.lastEstimate));
+
+    // What lies ahead of the playhead fades out when only the past is wanted.
+    const ahead = x(this.at);
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, width, floor);
+    g.clip();
 
     // The UN range first, so that it only shows above the medium projection and as a cut below it.
     const band = new Path2D();
@@ -149,13 +202,29 @@ export class Timeline {
     g.fillStyle = 'rgb(20 37 44 / 0.2)';
     g.fill(band);
 
+    if (this.growing > 0) {
+      g.fillStyle = `rgb(228 233 232 / ${this.growing})`;
+      g.fillRect(ahead, 0, width - ahead, floor);
+    }
+    g.restore();
+
     g.font = `12px ${style.fontFamily}`;
     g.textBaseline = 'alphabetic';
-    for (const n of LINES) {
+    // Two or three round numbers, whatever the chart's height stands for.
+    const power = 10 ** Math.floor(Math.log10(ceiling));
+    const unit = [5, 2, 1, 0.5].map((m) => m * power).find((m) => ceiling / m >= 2)!;
+    for (let n = unit; y(n) > 0; n += unit) {
+      const text = n >= 1e9 ? `${n / 1e9} billion` : `${n / 1e6} million`;
       g.fillStyle = 'rgb(20 37 44 / 0.22)';
-      g.fillRect(0, Math.round(y(n)), now * 0.98, 1);
+      g.fillRect(0, Math.round(y(n)), lerp(now * 0.98, width, this.growing), 1);
+      if (y(n) + 14 > floor) continue;
+      // Over the chart itself the label gets a pale edge.
+      g.lineWidth = 3;
+      g.lineJoin = 'round';
+      g.strokeStyle = 'rgb(228 233 232 / 0.85)';
+      g.strokeText(text, 0, y(n) + 14);
       g.fillStyle = '#4d5f66';
-      g.fillText(`${n / 1e9} billion`, 0, y(n) + 14);
+      g.fillText(text, 0, y(n) + 14);
     }
 
     g.fillStyle = '#14252c';
@@ -174,7 +243,6 @@ export class Timeline {
       g.fillRect(Math.min(width - 1, at), floor, 1, 5);
       g.fillText(text, left, height - 2);
     }
-    this.set(this.at, this.root.getAttribute('aria-valuetext') ?? '');
-    this.onLayout();
+    this.playhead.style.left = `${100 * this.share(this.at)}%`;
   }
 }

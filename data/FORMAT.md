@@ -52,6 +52,10 @@ From 200,000 people it gets one hexagon, filled to match. Everyone else is poole
 in its most populous countries but stand for the continent, and the last one is partly filled. A last pooled hexagon
 under 100,000 people is left out. The filled hexagons add up to the world within 1.5% (8% before 1 CE).
 
+Every map is held to the layout of 1970, so continents keep their places, and a country moves from step to step as one
+block that changes at its edges. A hexagon that would have to cross its country gets a new slot instead, so a slot that
+ends is not always a loss of people: compare the counts of the country.
+
 Small maps are spread out, so that seas stay open. Australia, New Zealand, Madagascar, Japan and Britain never touch
 another country, except Britain and Ireland.
 

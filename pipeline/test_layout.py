@@ -101,3 +101,28 @@ def test_the_atlantic_stays_open(data):
             for dq, dr in ((1, 0), (0, 1), (1, -1)):
                 pair = {here, at.get((a + dq, b + dr), here)}
                 assert not (pair & {"Africa", "Europe"} and pair & {"North America", "South America"}), (y, pair)
+
+
+def test_countries_move_as_blocks(data):
+    head, country, steps = data
+    for k in range(1, len(steps)):
+        (sa, qa, ra), (sb, qb, rb) = steps[k - 1], steps[k]
+        _, i, j = np.intersect1d(sa, sb, return_indices=True)
+        moves = np.stack([country[sb[j]], qb[j].astype(int) - qa[i], rb[j].astype(int) - ra[i]], axis=1)
+        kinds, n = np.unique(moves, axis=0, return_counts=True)
+        together = sum(n[kinds[:, 0] == c].max() for c in np.unique(kinds[:, 0]))
+        assert together / len(moves) > 0.9, head["steps"][k]
+
+
+def test_the_americas_keep_their_place(data):
+    head, country, steps = data
+    pop = json.loads((OUT / "population.json").read_text())
+    continent = np.array([c["continent"] for c in pop["countries"]])
+    for name in ("North America", "South America"):
+        c = pop["continents"].index(name)
+        middles = np.array([
+            layout.hex_centre(q, r)[continent[country[slot]] == c].mean(axis=0) / scale
+            for y, scale, (slot, q, r) in zip(head["steps"], head["scales"], steps) if y >= 1000
+        ])
+        # In map lengths; the whole map is about 1.9 wide.
+        assert np.linalg.norm(middles - middles[-1], axis=1).max() < 0.15, name

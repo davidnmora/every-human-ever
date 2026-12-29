@@ -11,7 +11,7 @@ export class Markers {
   private readonly row: HTMLElement;
   private readonly timeline: Timeline;
 
-  constructor(row: HTMLElement, timeline: Timeline, events: Catastrophe[], onPick: (event: Catastrophe) => void) {
+  constructor(row: HTMLElement, timeline: Timeline, events: Catastrophe[], on: { pick: (event: Catastrophe, touch: boolean) => void; enter: (event: Catastrophe) => void; leave: () => void }) {
     this.row = row;
     this.timeline = timeline;
     this.items = events.map((event) => {
@@ -19,11 +19,16 @@ export class Markers {
       root.type = 'button';
       root.className = event.visible ? 'marker' : 'marker hollow';
       root.ariaLabel = `${event.name}, ${event.when}`;
-      root.title = `${event.name}, ${event.when}`;
       const text = document.createElement('span');
       text.textContent = event.short ?? event.name;
       root.append(document.createElement('i'), text);
-      root.addEventListener('click', () => onPick(event));
+      let touch = false;
+      root.addEventListener('pointerdown', (e) => (touch = e.pointerType !== 'mouse'));
+      root.addEventListener('click', () => on.pick(event, touch));
+      root.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && on.enter(event));
+      root.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && on.leave());
+      root.addEventListener('focus', () => root.matches(':focus-visible') && on.enter(event));
+      root.addEventListener('blur', () => on.leave());
       const span = document.createElement('div');
       span.className = 'span';
       span.hidden = true;
@@ -38,6 +43,13 @@ export class Markers {
       item.root.setAttribute('aria-pressed', String(on));
       item.span.hidden = !on;
     }
+  }
+
+  /** Where an event's marker is on the screen, also if there was no room to show it. */
+  place(event: Catastrophe): DOMRect {
+    const { root } = this.items.find((item) => item.event === event)!;
+    const row = this.row.getBoundingClientRect();
+    return new DOMRect(row.left + parseFloat(root.style.left) - 8, row.top, 16, row.height);
   }
 
   layout() {
