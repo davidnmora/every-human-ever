@@ -1,4 +1,5 @@
-"""Hexagon layouts: one hexagon per million people at each time step, matched from step to step.
+"""Hexagon layouts: one hexagon per million people at each time step, matched from step to step. Hexagons that stand for
+fewer people are partly filled.
 
 Run directly to write web/public/data/layout.json and layout.bin (see data/FORMAT.md), and a build report.
 """
@@ -23,42 +24,48 @@ PEOPLE_PER_HEX = 1_000_000
 HEX_AREA = 1.5 * math.sqrt(3)
 PIXELS = 5  # raster pixels per unit length
 SHADES = 6
-KEEP_BONUS = 0.2  # a country that already has a rounded-up hexagon keeps it unless another is clearly ahead
+OWN = 0.2  # millions a country needs for a hexagon of its own
+POOLED = 0.1  # millions the rest of a continent needs for a last, partly filled hexagon
+FULL = 0.95  # from here on a hexagon counts as full
+# Islands that must not touch another country, except the ones named.
+ISLANDS = {"AUS": set(), "NZL": set(), "MDG": set(), "JPN": set(), "GBR": {"IRL"}}
 
 
 def step_years(years):
     return [y for y in years if y <= 1800 or (y <= 1950 and y % 10 == 0) or (y > 1950 and y % 5 == 0)]
 
 
-def share_out(quota, total, held=None):
-    """Whole hexagons per country adding up to `total`, by largest remainder.
+def allocate(millions, continent):
+    """How many hexagons each country gets, how full its last one is, and which countries stand for their neighbours.
 
-    `quota` is people / PEOPLE_PER_HEX. Where every country is far below one hexagon, continents are shared out
-    first, so that a hexagon stands for its part of the world.
+    From one million, a country gets full hexagons, rounded up or down. From OWN it gets one that is filled to match. Everyone
+    else is pooled by continent, and the pool's hexagons go to its most populous countries, one each.
     """
-    seats = np.floor(quota).astype(int)
-    rest = quota - seats + (KEEP_BONUS * (held > seats) if held is not None else 0)
-    left = total - seats.sum()
-    if left < 0:
-        raise ValueError("more whole hexagons than people")
-    seats[np.argsort(-rest, kind="stable")[:left]] += 1
-    return seats
+    big = millions >= 1
+    own = (millions >= OWN) & ~big
+    seats = np.where(big, np.floor(millions), own).astype(int)
+    fill = np.where(own, np.where(millions >= FULL, 1, millions), 1.0)
+    pooled = np.zeros(len(millions), bool)
+    for c in range(continent.max() + 1):
+        # Round so that the large countries of a continent add up: the largest remainders go up.
+        large = np.flatnonzero((continent == c) & big)
+        short = round(millions[large].sum()) - seats[large].sum()
+        seats[large[np.argsort(seats[large] - millions[large], kind="stable")[:short]]] += 1
+        rest = np.flatnonzero((continent == c) & (seats == 0))
+        people = millions[rest].sum()
+        parts = [1.0] * int(people)
+        last = people - int(people)
+        if last >= POOLED:
+            parts.append(1.0 if last >= FULL else last)
+        for k, part in zip(rest[np.argsort(-millions[rest], kind="stable")], parts):
+            seats[k], fill[k], pooled[k] = 1, part, True
+    return seats, fill, pooled
 
 
-def allocate(quota, continent, total, held=None):
-    n = continent.max() + 1
-    by_continent = np.bincount(continent, quota, n)
-    by_continent *= total / by_continent.sum()
-    held_c = None if held is None else np.bincount(continent, held, n)
-    seats_c = share_out(by_continent, total, held_c)
-    seats = np.zeros(len(quota), int)
-    for c in range(n):
-        members = np.flatnonzero(continent == c)
-        q = quota[members]
-        if q.sum() > 0:
-            q = q * min(1, seats_c[c] / q.sum())
-            seats[members] = share_out(q, seats_c[c], None if held is None else held[members])
-    return seats
+def map_scale(hexagons):
+    """Length of the map relative to one of unit land area. Small maps are spread out, so that seas stay open."""
+    spread = 1 + 0.6 * np.clip(1 - math.log(hexagons / 10) / math.log(25), 0, 1)
+    return math.sqrt(hexagons * HEX_AREA) * spread
 
 
 def hex_centre(q, r):
@@ -77,7 +84,7 @@ def nearest_hex(p):
     return rq.astype(int), rr.astype(int)
 
 
-def fill(shapes, points, seats, extra_reach=0):
+def fill(shapes, points, seats, extra_reach=0, avoid=()):
     """Give each country exactly `seats` lattice cells, as close to its shape as possible. Returns (country, q, r)."""
     lo = points.min(axis=0) - 6
     size = np.ceil((points.max(axis=0) + 6 - lo) * PIXELS).astype(int)
@@ -116,6 +123,9 @@ def fill(shapes, points, seats, extra_reach=0):
                 c += 0.15 * math.hypot(x - middle[0], y - middle[1])
             cost[key] = c
 
+    for key in avoid:
+        if key in cost:
+            cost[key] += 20
     pairs = np.array(list(cost))
     cells, cell_row = np.unique(pairs[:, 0], return_inverse=True)
     n = len(pairs)
@@ -131,7 +141,7 @@ def fill(shapes, points, seats, extra_reach=0):
     )
     if result.status == 2 and extra_reach < 12:
         # Squeezed between neighbours: look further out.
-        return fill(shapes, points, seats, extra_reach + 3)
+        return fill(shapes, points, seats, extra_reach + 3, avoid)
     if not result.success:
         raise RuntimeError(result.message)
     chosen = pairs[result.x > 0.5]
@@ -170,15 +180,42 @@ def close_holes(layout):
     return np.array(sorted((k, q, r) for (q, r), k in at.items()))
 
 
+def touching_islands(layout, codes):
+    """(cell, country) pairs of island hexagons that touch a country they should not."""
+    at = {(q, r): codes[k] for k, q, r in layout.tolist()}
+    out = []
+    for k, q, r in layout.tolist():
+        near = {at.get((q + dq, r + dr)) for dq, dr in AROUND} - {None, codes[k]}
+        if codes[k] in ISLANDS and near - ISLANDS[codes[k]]:
+            out.append(((q + 1024) * 2048 + r + 1024, k))
+    return out
+
+
+def fill_apart(shapes, points, seats):
+    """`fill`, repeated with the offending cells ruled out until no island touches another country."""
+    avoid = set()
+    best = None
+    for attempt in range(8):
+        layout = close_holes(fill(shapes, points, seats, 1.5 * (attempt > 0), avoid))
+        touching = touching_islands(layout, shapes.codes)
+        if best is None or len(touching) < len(best[1]):
+            best = layout, touching
+        if not touching:
+            break
+        avoid |= set(touching)
+    return best[0]
+
+
 _shapes = None
 
 
 def layout_step(job):
     global _shapes
     _shapes = _shapes or Shapes()
-    people, seats = job
-    points = cartogram(_shapes, people) * math.sqrt(seats.sum() * HEX_AREA)
-    return close_holes(fill(_shapes, points, seats))
+    millions, seats = job
+    # Areas follow the hexagons to be placed, so that partly filled ones get their room too.
+    points = cartogram(_shapes, np.where(seats > 0, seats, np.minimum(millions, 0.05))) * map_scale(seats.sum())
+    return fill_apart(_shapes, points, seats)
 
 
 def match(job):
@@ -188,8 +225,8 @@ def match(job):
     """
     before, after = job
     back = np.full(len(after), -1)
-    pa = hex_centre(before[:, 1], before[:, 2]) / math.sqrt(len(before))
-    pb = hex_centre(after[:, 1], after[:, 2]) / math.sqrt(len(after))
+    pa = hex_centre(before[:, 1], before[:, 2]) / map_scale(len(before))
+    pb = hex_centre(after[:, 1], after[:, 2]) / map_scale(len(after))
     for k in np.intersect1d(before[:, 0], after[:, 0]):
         a, b = np.flatnonzero(before[:, 0] == k), np.flatnonzero(after[:, 0] == k)
         d = ((pa[a][:, None] - pb[b][None]) ** 2).sum(axis=2)
@@ -199,18 +236,19 @@ def match(job):
 
 
 def build():
-    years, world, countries = population.load()
+    years, _, countries = population.load()
     codes = Shapes().codes
     by_code = {c["code"]: i for i, c in enumerate(countries)}
     assert sorted(by_code) == codes
     steps = step_years(years)
     continent = np.array([c["continent"] for c in countries])
-    jobs, held = [], None
+    jobs, fills = [], []
     for y in steps:
         i = years.index(y)
-        people = np.array([c["pop"][i] for c in countries])
-        held = allocate(people / PEOPLE_PER_HEX, continent, round(world[i] / PEOPLE_PER_HEX), held)
-        jobs.append((people, held))
+        millions = np.array([c["pop"][i] for c in countries]) / PEOPLE_PER_HEX
+        seats, full, pooled = allocate(millions, continent)
+        jobs.append((millions, seats))
+        fills.append(np.rint(full * 100).astype(int) + 128 * pooled)
     with ProcessPoolExecutor(max(1, os.cpu_count() - 3)) as pool:
         layouts = list(pool.map(layout_step, jobs[::-1]))[::-1]
         links = list(pool.map(match, zip(layouts[:-1], layouts[1:])))
@@ -223,7 +261,7 @@ def build():
             ids[h] = len(slot_country)
             slot_country.append(int(layout[h, 0]))
         slots.append(ids)
-    return steps, codes, layouts, slots, np.array(slot_country)
+    return steps, codes, layouts, slots, np.array(slot_country), fills
 
 
 def shades(layouts, n):
@@ -252,7 +290,7 @@ def shades(layouts, n):
 
 
 def export():
-    steps, codes, layouts, slots, slot_country = build()
+    steps, codes, layouts, slots, slot_country, fills = build()
     assert len(slot_country) < 65536
     sorted_steps = [(s[o], l[o]) for s, l in zip(slots, layouts) for o in [np.argsort(s)]]
     columns = [
@@ -260,19 +298,20 @@ def export():
         np.concatenate([s for s, _ in sorted_steps]).astype("<u2"),
         np.concatenate([l[:, 1] for _, l in sorted_steps]).astype("<i2"),
         np.concatenate([l[:, 2] for _, l in sorted_steps]).astype("<i2"),
+        np.concatenate([f[l[:, 0]] for f, (_, l) in zip(fills, sorted_steps)]).astype("u1"),
     ]
     data = b"".join(c.tobytes() for c in columns)
     head = {
-        "version": 1, "peoplePerHex": PEOPLE_PER_HEX, "countries": codes, "slots": len(slot_country),
+        "version": 2, "peoplePerHex": PEOPLE_PER_HEX, "countries": codes, "slots": len(slot_country),
         "shades": shades(layouts, len(codes)),
-        "steps": steps, "counts": [len(l) for l in layouts],
+        "steps": steps, "counts": [len(l) for l in layouts], "scales": [round(map_scale(len(l)), 3) for l in layouts],
     }
     (OUT / "layout.json").write_text(json.dumps(head, separators=(",", ":")))
     (OUT / "layout.bin").write_bytes(gzip.compress(data, 9, mtime=0))
     travel = []
     for (sa, la), (sb, lb) in zip(sorted_steps[:-1], sorted_steps[1:]):
         _, i, j = np.intersect1d(sa, sb, return_indices=True)
-        pa = hex_centre(la[i, 1], la[i, 2]) * math.sqrt(len(lb) / len(la))
+        pa = hex_centre(la[i, 1], la[i, 2]) * map_scale(len(lb)) / map_scale(len(la))
         travel.append(np.linalg.norm(pa - hex_centre(lb[j, 1], lb[j, 2]), axis=1) / math.sqrt(3))
     report = ["year  hexagons  new  gone  median move  99th percentile (hexagon widths)"]
     for k, y in enumerate(steps):
@@ -283,6 +322,8 @@ def export():
         t = travel[k - 1]
         report.append(f"{y:>6} {len(layouts[k]):>7} {len(slots[k]) - both:>5} {len(slots[k - 1]) - both:>5}"
                       f" {np.median(t) if len(t) else 0:>8.2f} {np.percentile(t, 99) if len(t) else 0:>8.2f}")
+    apart = [y for y, l in zip(steps, layouts) if touching_islands(l, codes)]
+    print("islands still touching a neighbour in:", apart or "no step")
     (ROOT / "data" / "layout-report.txt").write_text("\n".join(report) + "\n")
     print(f"{len(steps)} steps, {len(slot_country)} slots, {(OUT / 'layout.bin').stat().st_size:,} bytes")
 

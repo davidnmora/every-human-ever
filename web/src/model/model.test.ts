@@ -18,8 +18,9 @@ const steps = buildSteps(population, layout);
 test('files agree with each other', () => {
   assert.deepEqual(head.countries, population.countries.map((c) => c.code));
   steps.forEach((s, k) => {
-    assert.equal(head.counts[k], Math.round(s.world / head.peoplePerHex));
     assert.equal(s.cells.size, head.counts[k]);
+    const shown = [...s.cells.values()].reduce((sum, h) => sum + h.full, 0) * head.peoplePerHex;
+    assert.ok(Math.abs(shown / s.world - 1) < (s.year < 0 ? 0.08 : 0.015), `${s.year}: ${shown} of ${s.world}`);
   });
 });
 
@@ -27,6 +28,13 @@ test('top five in 1900 and 2025', () => {
   const top = (year: number) => steps[head.steps.indexOf(year)].top.map((t) => population.countries[t.country].name);
   assert.deepEqual(top(1900), ['China', 'India', 'United States', 'Russia', 'Germany']);
   assert.deepEqual(top(2025).slice(0, 3), ['India', 'China', 'United States']);
+});
+
+test('Africa stands alone, partly filled, in 10,000 BCE', () => {
+  const africa = steps[0].alone.find((a) => population.continents[a.continent] === 'Africa')!;
+  assert.ok(africa.people > 2e5 && africa.people < 3e5);
+  const hexagon = [...steps[0].cells.values()].find((h) => population.countries[h.country].continent === africa.continent)!;
+  assert.ok(hexagon.pooled && Math.abs(hexagon.full - 0.23) < 0.02);
 });
 
 test('nearestHex undoes the hexagon centres', () => {

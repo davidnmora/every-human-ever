@@ -17,3 +17,5 @@ export function countryColour(continent: number, shade: number): THREE.Color {
   const amount = (shade - 2) * 0.13;
   return amount < 0 ? c.multiplyScalar(1 + amount * 1.1) : c.lerp(new THREE.Color(1, 0.98, 0.92), amount);
 }
+
+export const continentColour = (continent: number): THREE.Color => base[continent].clone();

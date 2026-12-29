@@ -1,7 +1,10 @@
-import type { Layout, Population } from './data.ts';
+import { fullness, isPooled, type Layout, type Population } from './data.ts';
 import { cellKey, hexX, hexY } from './hexgrid.ts';
 
 export type Box = { x: number; y: number; w: number; h: number };
+
+/** A pooled hexagon stands for the small populations of its continent, not for its country. */
+export type Hexagon = { country: number; full: number; pooled: boolean };
 
 export type Step = {
   year: number;
@@ -12,10 +15,12 @@ export type Step = {
   continents: number[];
   /** Bounds of the hexagons. x and y are the centre. */
   box: Box;
-  /** The five most populous countries that have a hexagon, largest first, each with a hexagon near its middle. */
+  /** The five most populous countries that have a hexagon of their own, largest first, each with a hexagon near its middle. */
   top: { country: number; x: number; y: number; hexagons: number }[];
-  /** Country at each occupied cell, by cellKey. */
-  cells: Map<number, number>;
+  /** What stands at each occupied cell, by cellKey. */
+  cells: Map<number, Hexagon>;
+  /** Continents with nothing but pooled hexagons, with one of those. */
+  alone: { continent: number; x: number; y: number; people: number }[];
 };
 
 export function buildSteps(population: Population, layout: Layout): Step[] {
@@ -24,22 +29,31 @@ export function buildSteps(population: Population, layout: Layout): Step[] {
     const pop = population.countries.map((c) => c.pop[i]);
     const continents = population.continents.map(() => 0);
     population.countries.forEach((c, j) => (continents[c.continent] += pop[j]));
-    const { slot, q, r } = layout.at[k];
+    const { slot, q, r, fill } = layout.at[k];
 
-    const cells = new Map<number, number>();
+    const cells = new Map<number, Hexagon>();
+    const pools = new Map<number, { continent: number; x: number; y: number; people: number }>();
+    const settled = new Set<number>();
     const sums = new Map<number, [x: number, y: number, n: number]>();
     let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (let h = 0; h < slot.length; h++) {
       const country = layout.slotCountry[slot[h]];
       const x = hexX(q[h], r[h]);
       const y = hexY(r[h]);
-      cells.set(cellKey(q[h], r[h]), country);
-      const sum = sums.get(country) ?? [0, 0, 0];
-      sums.set(country, [sum[0] + x, sum[1] + y, sum[2] + 1]);
+      const pooled = isPooled(fill[h]);
+      const continent = population.countries[country].continent;
+      cells.set(cellKey(q[h], r[h]), { country, full: fullness(fill[h]), pooled });
       x0 = Math.min(x0, x);
       x1 = Math.max(x1, x);
       y0 = Math.min(y0, y);
       y1 = Math.max(y1, y);
+      if (pooled) {
+        pools.set(continent, { continent, x, y, people: continents[continent] });
+        continue;
+      }
+      settled.add(continent);
+      const sum = sums.get(country) ?? [0, 0, 0];
+      sums.set(country, [sum[0] + x, sum[1] + y, sum[2] + 1]);
     }
 
     const top = [...sums.keys()]
@@ -68,6 +82,7 @@ export function buildSteps(population: Population, layout: Layout): Step[] {
       box: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + 2, h: y1 - y0 + 2 },
       top,
       cells,
+      alone: [...pools.values()].filter((p) => !settled.has(p.continent)),
     };
   });
 }

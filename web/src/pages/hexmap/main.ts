@@ -18,7 +18,7 @@ const EVENT_STEPS_PER_SECOND = 0.7;
 /** How long playback rests on an event that shows on the map. */
 const EVENT_REST = 4;
 /** 0 always fills the space with the map; 0.5 would show its growth at full strength. */
-const GROWTH = { wide: 0.32, narrow: 0.2 };
+const GROWTH = { wide: 0.19, narrow: 0.08 };
 
 const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, ...children: (Node | string)[]) => {
@@ -78,11 +78,13 @@ const legend = population.continents.map((name, c) => {
   return amount;
 });
 
-// One label per country that is ever in the top five.
+// One label per country that is ever in the top five, and per continent that ever stands alone.
 const labels = new Map<number, { root: HTMLElement; amount: Text; width: number; height: number }>();
-for (const country of new Set(steps.flatMap((s) => s.top.map((t) => t.country)))) {
+const standsAlone = (continent: number) => -1 - continent;
+for (const country of new Set(steps.flatMap((s) => [...s.top.map((t) => t.country), ...s.alone.map((a) => standsAlone(a.continent))]))) {
   const amount = document.createTextNode('');
-  const root = el('div', el('b', population.countries[country].name), amount);
+  const name = country < 0 ? population.continents[-1 - country] : population.countries[country].name;
+  const root = el('div', el('b', name), amount);
   root.className = 'label';
   $('#labels').append(root);
   labels.set(country, { root, amount, width: 0, height: 0 });
@@ -196,10 +198,11 @@ function showStep(k: number) {
   for (const [country, label] of labels) {
     const { root, amount } = label;
     const rank = top.get(country);
-    root.hidden = !rank;
+    const alone = s.alone.find((a) => standsAlone(a.continent) === country);
+    root.hidden = !rank && !alone;
     root.dataset.rank = String(rank ?? '');
-    amount.data = people(s.pop[country]);
-    if (rank) [label.width, label.height] = [root.offsetWidth, root.offsetHeight];
+    amount.data = people(alone ? alone.people : s.pop[country]);
+    if (!root.hidden) [label.width, label.height] = [root.offsetWidth, root.offsetHeight];
   }
 }
 
@@ -237,8 +240,10 @@ function placeLabels(k: number, t: number, near: number) {
   const b = new Map(steps[Math.min(last, k + 1)].top.map((p) => [p.country, p]));
   const narrow = isNarrow();
   const placed: { x: number; y: number; w: number; h: number }[] = [];
-  for (const { country, hexagons } of steps[near].top) {
-    const from = a.get(country) ?? b.get(country)!;
+  const alone = steps[near].alone.map((c) => ({ ...c, country: standsAlone(c.continent), hexagons: 1 }));
+  for (const spot of [...steps[near].top, ...alone]) {
+    const { country, hexagons } = spot;
+    const from = a.get(country) ?? b.get(country) ?? spot;
     const to = b.get(country) ?? from;
     const [x, middle] = view.toScreen(lerp(from.x, to.x, t), lerp(from.y, to.y, t));
     const { root, width, height } = labels.get(country)!;
@@ -260,11 +265,24 @@ function pick() {
   hover = -1;
   if (pointer && !playing && Math.abs(at - Math.round(at)) < 0.02) {
     const s = steps[Math.round(at)];
-    hover = s.cells.get(cellKey(...nearestHex(...view.toWorld(...pointer)))) ?? -1;
-    if (hover >= 0) {
-      const n = s.pop[hover];
-      tip.replaceChildren(el('b', population.countries[hover].name), `${people(n)} people`);
-      if (n < 5e5) tip.append(el('small', 'This hexagon also stands for people in neighbouring countries.'));
+    const hexagon = s.cells.get(cellKey(...nearestHex(...view.toWorld(...pointer))));
+    if (hexagon) {
+      const { country, pooled, full } = hexagon;
+      const { name, continent } = population.countries[country];
+      hover = pooled ? -1 : country;
+      if (pooled) {
+        const together = [...s.cells.values()]
+          .filter((h) => h.pooled && population.countries[h.country].continent === continent)
+          .reduce((sum, h) => sum + h.full, 0);
+        tip.replaceChildren(
+          el('b', population.continents[continent]),
+          `${people(together * layout.peoplePerHex)} people`,
+          el('small', 'Everyone in countries here with under 200,000 people.'),
+        );
+      } else {
+        tip.replaceChildren(el('b', name), `${people(s.pop[country])} people`);
+      }
+      if (full < 1) tip.append(el('small', `Hexagon ${Math.round(full * 100)}% full`));
       tip.hidden = false;
       const w = tip.offsetWidth;
       const h = tip.offsetHeight;

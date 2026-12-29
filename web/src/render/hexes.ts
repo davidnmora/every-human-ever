@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import type { Layout, Population } from '../model/data.ts';
+import { isPooled, type Layout, type Population } from '../model/data.ts';
 import { hexX, hexY } from '../model/hexgrid.ts';
 import type { Step } from '../model/steps.ts';
-import { countryColour, GROUND, INK } from './palette.ts';
+import { continentColour, countryColour, GROUND, INK } from './palette.ts';
 
 const HEXAGON = 0;
 const RIM = 1;
@@ -12,13 +12,17 @@ const vertexShader = /* glsl */ `
   attribute vec4 aMove;    // from x, y, to x, y
   attribute vec4 aState;   // from size, to size, from outline, to outline
   attribute vec4 aLook;    // colour, country
-  attribute float aLayer;
+  attribute vec3 aLayer;    // layer, how high it is filled from, to
   uniform float uT;
   uniform float uPixel;    // world units per CSS pixel
   uniform sampler2D uFocus;  // one texel per country: 1 keeps its colour, 0 fades
   uniform vec3 uGround;
   uniform vec3 uInk;
   varying vec3 vColour;
+  varying vec3 vEmpty;
+  varying vec2 vAt;
+  varying float vLevel;
+  varying float vEdge;
 
   void main() {
     // New hexagons wait for the others to make room; leaving ones go first.
@@ -33,9 +37,9 @@ const vertexShader = /* glsl */ `
     colour = mix(uGround, colour, 0.38 + 0.62 * focus);
     // Gaps open between hexagons on the move, so what lies behind them swells to keep the country whole.
     float swell = 1.03 + 0.4 * sin(3.14159 * uT);
-    if (aLayer < 0.5) {
+    if (aLayer.x < 0.5) {
       size *= 1.0 - gap;
-    } else if (aLayer < 1.5) {
+    } else if (aLayer.x < 1.5) {
       size *= swell + outline * clamp(big * 0.5, 1.2, 3.2) * uPixel;
       colour = mix(uGround, uInk, 0.38 + 0.62 * focus);
     } else {
@@ -43,6 +47,10 @@ const vertexShader = /* glsl */ `
       colour *= mix(1.0, 0.72, outline);
     }
     vColour = colour;
+    vEmpty = mix(uGround, colour, 0.16);
+    vAt = position.xy;
+    vLevel = aLayer.x < 0.5 ? mix(aLayer.y, aLayer.z, uT) : 2.0;
+    vEdge = 1.0 - clamp(2.0 * uPixel, 0.07, 0.3);
     vec2 centre = mix(aMove.xy, aMove.zw, uT);
     gl_Position = projectionMatrix * viewMatrix * vec4(centre + position.xy * size, 0.0, 1.0);
   }
@@ -50,8 +58,33 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   varying vec3 vColour;
-  void main() { gl_FragColor = vec4(vColour, 1.0); }
+  varying vec3 vEmpty;
+  varying vec2 vAt;
+  varying float vLevel;
+  varying float vEdge;
+  void main() {
+    // Distance from the centre, 1 at the edge. The part above the level is pale, inside a thin wall.
+    vec2 p = abs(vAt);
+    float out1 = max(p.x, 0.5 * p.x + 0.8660254 * p.y) / 0.8660254;
+    bool empty = vAt.y > vLevel && out1 < vEdge;
+    gl_FragColor = vec4(empty ? vEmpty : vColour, 1.0);
+  }
 `;
+
+/** Height (from -1 to 1) up to which a hexagon must be filled for a share of its area. */
+function level(share: number): number {
+  if (share >= 1) return 2;
+  // Area below y, over the whole: a triangle, a band, a triangle.
+  const below = (y: number) => (y < -0.5 ? (y + 1) ** 2 / 1.5 : y < 0.5 ? 1 / 6 + (y + 0.5) / 1.5 : 1 - (1 - y) ** 2 / 1.5);
+  let [low, high] = [-1, 1];
+  for (let i = 0; i < 16; i++) {
+    const middle = (low + high) / 2;
+    if (below(middle) < share) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+const LEVELS = Array.from({ length: 101 }, (_, percent) => level(percent / 100));
 
 /**
  * All hexagons of the map between two time steps, in one draw call. Instances are in painter's order: the rest of the
@@ -62,6 +95,7 @@ export class HexField {
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly material: THREE.ShaderMaterial;
   private readonly colours: THREE.Color[];
+  private readonly continents: THREE.Color[];
   private readonly move: THREE.InstancedBufferAttribute;
   private readonly state: THREE.InstancedBufferAttribute;
   private readonly look: THREE.InstancedBufferAttribute;
@@ -76,6 +110,7 @@ export class HexField {
     this.layout = layout;
     this.steps = steps;
     this.colours = population.countries.map((c, i) => countryColour(c.continent, layout.shades[i]));
+    this.continents = population.countries.map((c) => continentColour(c.continent));
     const corners = Array.from({ length: 6 }, (_, i) => [Math.sin((i * Math.PI) / 3), Math.cos((i * Math.PI) / 3), 0]);
     this.geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners.flat(), 3));
     this.geometry.setIndex([0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4]);
@@ -89,7 +124,7 @@ export class HexField {
     this.move = attribute('aMove', 4);
     this.state = attribute('aState', 4);
     this.look = attribute('aLook', 4);
-    this.layer = attribute('aLayer', 1);
+    this.layer = attribute('aLayer', 3);
     this.material = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -131,39 +166,39 @@ export class HexField {
     // Lowest rank first, so the largest country's outline ends up uppermost.
     const top = [...new Set([...topB, ...topA])].reverse();
 
-    type Hex = [country: number, ax: number, ay: number, bx: number, by: number, inA: number, inB: number];
+    type Hex = [country: number, ax: number, ay: number, bx: number, by: number, inA: number, inB: number, fillA: number, fillB: number];
     const rest: Hex[] = [];
     const groups = new Map<number, Hex[]>(top.map((c) => [c, []]));
     const add = (h: Hex) => (groups.get(h[0]) ?? rest).push(h);
     // How much the whole map grows, so that hexagons without a counterpart still move with their surroundings.
-    const grow = Math.sqrt(b.slot.length / a.slot.length);
+    const grow = this.layout.scales[next] / this.layout.scales[k];
     for (let i = 0, j = 0; i < a.slot.length || j < b.slot.length; ) {
       const sa = i < a.slot.length ? a.slot[i] : Infinity;
       const sb = j < b.slot.length ? b.slot[j] : Infinity;
       const country = this.layout.slotCountry[Math.min(sa, sb)];
       if (sa === sb) {
-        add([country, hexX(a.q[i], a.r[i]), hexY(a.r[i]), hexX(b.q[j], b.r[j]), hexY(b.r[j]), 1, 1]);
+        add([country, hexX(a.q[i], a.r[i]), hexY(a.r[i]), hexX(b.q[j], b.r[j]), hexY(b.r[j]), 1, 1, a.fill[i], b.fill[j]]);
         i++;
         j++;
       } else if (sa < sb) {
         const [x, y] = [hexX(a.q[i], a.r[i]), hexY(a.r[i])];
-        add([country, x, y, x * grow, y * grow, 1, 0]);
+        add([country, x, y, x * grow, y * grow, 1, 0, a.fill[i], a.fill[i]]);
         i++;
       } else {
         const [x, y] = [hexX(b.q[j], b.r[j]), hexY(b.r[j])];
-        add([country, x / grow, y / grow, x, y, 0, 1]);
+        add([country, x / grow, y / grow, x, y, 0, 1, b.fill[j], b.fill[j]]);
         j++;
       }
     }
 
     let n = 0;
     const put = (hexes: Hex[], layer: number, outlineA: number, outlineB: number) => {
-      for (const [country, ax, ay, bx, by, inA, inB] of hexes) {
-        const c = this.colours[country];
+      for (const [country, ax, ay, bx, by, inA, inB, fillA, fillB] of hexes) {
+        const c = (isPooled(fillB) ? this.continents : this.colours)[country];
         this.move.setXYZW(n, ax, ay, bx, by);
         this.state.setXYZW(n, inA, inB, outlineA, outlineB);
         this.look.setXYZW(n, c.r, c.g, c.b, country);
-        this.layer.setX(n, layer);
+        this.layer.setXYZ(n, layer, LEVELS[fillA & 127], LEVELS[fillB & 127]);
         n++;
       }
     };

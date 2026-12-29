@@ -19,6 +19,8 @@ export type LayoutHead = {
   shades: number[];
   steps: number[];
   counts: number[];
+  /** Length of the map at each step, for comparing positions between steps. */
+  scales: number[];
   slots: number;
 };
 
@@ -26,19 +28,25 @@ export type Layout = LayoutHead & {
   /** Country index of each slot. A slot is one hexagon followed for as long as it exists. */
   slotCountry: Uint16Array;
   /** One entry per time step. `slot` is ascending. */
-  at: { slot: Uint16Array; q: Int16Array; r: Int16Array }[];
+  at: { slot: Uint16Array; q: Int16Array; r: Int16Array; fill: Uint8Array }[];
 };
+
+/** `fill` holds how full a hexagon is, in percent, plus 128 if it stands for the small populations of its continent. */
+export const fullness = (fill: number) => (fill & 127) / 100;
+export const isPooled = (fill: number) => fill >= 128;
 
 export function parseLayout(head: LayoutHead, buffer: ArrayBuffer): Layout {
   const total = head.counts.reduce((a, b) => a + b, 0);
-  if (head.version !== 1) throw new Error(`layout.json has version ${head.version}`);
-  if (buffer.byteLength !== 2 * head.slots + 6 * total) throw new Error('layout.bin does not match layout.json');
+  if (head.version !== 2) throw new Error(`layout.json has version ${head.version}`);
+  if (buffer.byteLength !== 2 * head.slots + 7 * total) throw new Error('layout.bin does not match layout.json');
   const slot = new Uint16Array(buffer, 2 * head.slots, total);
   const q = new Int16Array(buffer, 2 * (head.slots + total), total);
   const r = new Int16Array(buffer, 2 * (head.slots + 2 * total), total);
+  const fill = new Uint8Array(buffer, 2 * (head.slots + 3 * total), total);
   let from = 0;
   const at = head.counts.map((n) => {
-    const step = { slot: slot.subarray(from, from + n), q: q.subarray(from, from + n), r: r.subarray(from, from + n) };
+    const cut = <T extends Uint16Array | Int16Array | Uint8Array>(a: T) => a.subarray(from, from + n) as T;
+    const step = { slot: cut(slot), q: cut(q), r: cut(r), fill: cut(fill) };
     from += n;
     return step;
   });
