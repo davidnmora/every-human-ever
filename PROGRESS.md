@@ -1,9 +1,10 @@
 # Progress
 
-**Next:** Window 1, phases 1-3 (population data, hexagon layouts, live hexagon map). Start with phase 1.
+**Next:** Window 1, phases 1-3 (population data, hexagon layouts, live hexagon map). Phase 1 done; next is phase 2.
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
+- Phase 1: `pipeline/download.py`, `population.py`, tests; exports `population.json` (`data/FORMAT.md`). Setup: `python3.12 -m venv .venv`, install `requirements.txt`.
 
 ## Decisions
 - One public repo, several pages, deployed to GitHub Pages.
