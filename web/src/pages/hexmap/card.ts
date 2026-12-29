@@ -52,7 +52,7 @@ export class EventCard {
   private write(e: Catastrophe) {
     const [before, after] = [this.within(e, e.from), this.within(e, e.to)];
     $('#event h2').textContent = e.name;
-    $('#event-when').textContent = e.when;
+    $('#event-when').textContent = `${e.when} AD`;
     $('#event-toll').textContent = e.toll;
     $('#event-data').textContent = e.visible
       ? `On this map, the population of ${e.region} falls from ${people(before)} in ${yearLabel(e.from)} to ${people(after)} in ${yearLabel(e.to)}.`

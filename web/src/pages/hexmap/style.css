@@ -17,11 +17,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #map:active { cursor: grabbing; }
 
-header { position: fixed; top: max(var(--edge), env(safe-area-inset-top)); left: var(--edge); pointer-events: none; }
+header {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: var(--edge); pointer-events: none;
+  display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 48px);
+}
 h1 { font-size: 15px; font-weight: 600; }
 #year {
-  margin: 4px 0 6px -0.04em;
-  font-size: clamp(44px, 7vw, 104px); line-height: 0.92; font-weight: 780; font-stretch: 118%;
+  /* As wide as the widest year, so that the second column stays put. */
+  margin: 0 0 0 -0.04em; min-width: 5.74em;
+  font-size: clamp(44px, 6.4vw, 96px); line-height: 0.92; font-weight: 780; font-stretch: 118%;
   letter-spacing: -0.035em; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 /* Zoomed in, the map passes behind the text. */
@@ -31,6 +35,9 @@ h1 { font-size: 15px; font-weight: 600; }
 #total strong { font-weight: 680; }
 .note { color: var(--quiet); font-variant-numeric: tabular-nums; }
 #spread { min-height: 1.4em; }
+.key { display: flex; align-items: center; gap: 6px; }
+.key i { width: 14px; height: 16px; background: #8b9a9e; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.key .lost { background: var(--ink); }
 
 #labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .label {
@@ -118,6 +125,8 @@ dialog form { margin-top: 22px; }
 dialog form button { padding: 9px 18px; background: var(--ink); color: var(--ground); border-radius: 4px; font-weight: 600; }
 
 @media (max-width: 760px) {
+  header { display: block; }
+  #year { margin-bottom: 4px; }
   .label { font-size: 0; -webkit-text-stroke-width: 3px; }
   .label b { font-size: 0; }
   .label::before { content: attr(data-rank); font-size: 15px; font-weight: 760; }
@@ -148,7 +157,11 @@ dialog form button { padding: 9px 18px; background: var(--ink); color: var(--gro
 @media (max-height: 520px) {
   #legend { display: none; }
   #timeline { height: 64px; }
-  #year { font-size: 40px; }
+  header { display: block; }
+  #year { font-size: 36px; min-width: 0; margin-bottom: 4px; }
+  #total { font-size: 15px; }
+  .note { font-size: 13px; }
+  .key .lost { flex: none; }
   #options { margin-top: 0; }
   #about-open, .choice button { padding-block: 2px; }
   #reset { bottom: auto; top: 10px; }

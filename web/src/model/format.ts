@@ -1,7 +1,7 @@
-/** The source has a year 0, which stands for the start of the Common Era. */
+/** The source has a year 0, which stands for AD 1. */
 export function yearLabel(year: number): string {
-  if (year < 0) return `${year <= -10000 ? (-year).toLocaleString('en-US') : -year} BCE`;
-  return year < 1000 ? `${year || 1} CE` : String(year);
+  if (year < 0) return `${year <= -10000 ? (-year).toLocaleString('en-US') : -year} BC`;
+  return `${year || 1} AD`;
 }
 
 export function people(n: number): string {

@@ -30,7 +30,7 @@ test('top five in 1900 and 2025', () => {
   assert.deepEqual(top(2025).slice(0, 3), ['India', 'China', 'United States']);
 });
 
-test('Africa stands alone, partly filled, in 10,000 BCE', () => {
+test('Africa stands alone, partly filled, in 10,000 BC', () => {
   const africa = steps[0].alone.find((a) => population.continents[a.continent] === 'Africa')!;
   assert.ok(africa.people > 2e5 && africa.people < 3e5);
   const hexagon = [...steps[0].cells.values()].find((h) => population.countries[h.country].continent === africa.continent)!;
@@ -44,9 +44,9 @@ test('nearestHex undoes the hexagon centres', () => {
 });
 
 test('labels', () => {
-  assert.equal(yearLabel(-10000), '10,000 BCE');
-  assert.equal(yearLabel(0), '1 CE');
-  assert.equal(yearLabel(1900), '1900');
+  assert.equal(yearLabel(-10000), '10,000 BC');
+  assert.equal(yearLabel(0), '1 AD');
+  assert.equal(yearLabel(1900), '1900 AD');
   assert.equal(people(4501152), '4.5 million');
   assert.equal(people(8.09e9), '8.09 billion');
   assert.equal(people(999.8e6), '1.00 billion');

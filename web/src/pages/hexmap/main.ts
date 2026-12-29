@@ -18,7 +18,7 @@ const STEPS_PER_SECOND = 2.6;
 /** Steps in which a marked event shows on the map play at this speed, so that the loss can be seen. */
 const EVENT_STEPS_PER_SECOND = 0.7;
 /** 0 always fills the space with the map; 0.5 would show its growth at full strength. */
-const GROWTH = { wide: 0.19, narrow: 0.08 };
+const GROWTH = { wide: 0.12, narrow: 0.08 };
 
 const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, ...children: (Node | string)[]) => {
@@ -318,8 +318,7 @@ function resize() {
   const floor = narrow ? ranking.getBoundingClientRect().top : foot.top;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight, false);
-  // On wide screens the map may rise beside the year, where there is only the Arctic.
-  const top = short ? 16 : narrow ? head.bottom + 8 : head.top + head.height * 0.72;
+  const top = short ? 16 : head.bottom + (narrow ? 8 : 0);
   insets = { top, right: edge, bottom: innerHeight - floor + 14, left: short ? head.right + 12 : edge };
   view.resize(innerWidth, innerHeight, insets);
   timeline.resize();

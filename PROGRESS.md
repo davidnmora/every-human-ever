@@ -23,6 +23,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Each step's hexagons are an exact assignment (linear programme) to one lattice. A hexagon never changes country.
 - Steadiness: every map is pulled weakly towards the 1970 layout, maps are averaged over neighbouring steps, and layouts are built outwards from 1970, each country keeping its old block where it can. About 98% of hexagons move with their country (it was 69%). The camera frame is smoothed too, and playback no longer eases at each step.
 - When a country's population falls, the hexagons it loses turn dark and drop off the screen, during playback and replays only. This includes projected ageing after 2030.
+- Years are always written with BC or AD, after the number. The header is two columns, title and year, then total and key; the map starts below it.
 - Look: pale ground, one hue per continent, a shade per country, dark outlines, Archivo in its wide cut. The population chart is the slider.
 - Events are solid if the data falls by more than 3% between the steps around them, hollow if not; a test checks this. Every toll is stated on its cited page. Playback does not stop at them; it slows down where one shows. Clicking a marker replays its steps and stops. The card floats and never moves the map.
 - Not marked: falls around 1800 and 1950 that come from the source switching datasets, and slow losses such as the Atlantic slave trade.
@@ -30,7 +31,6 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 ## Known limits
 - The source smooths over the 1918 flu, both world wars and the 1870s famines, so they do not show. Several event sources are Wikipedia; worth replacing before the video.
 - On phones there is not room for every event marker; the arrows in the event card reach them all. The card has arrows only on touch screens; with a mouse on the even axis some events have no marker.
-- On some screens the United States touches the header text in the late 21st century.
 - Africa has one hexagon, 23% full, in 10,000 BCE: the source gives it 230,000 people.
 - The step to 1600 changes most, because the population of the Americas collapses.
 - Australia and Russia are flattened: large land, few people.

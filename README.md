@@ -1,6 +1,6 @@
 # every-human-ever
 
-Everyone who has ever lived, in one zoomable picture. The first page is live: a [hexagon map](https://davidnmora.github.io/every-human-ever/) of the world's population from 10,000 BCE to 2100, one hexagon per million people.
+Everyone who has ever lived, in one zoomable picture. The first page is live: a [hexagon map](https://davidnmora.github.io/every-human-ever/) of the world's population from 10,000 BC to 2100, one hexagon per million people.
 
 - [PLAN.md](PLAN.md): the design. [PROGRESS.md](PROGRESS.md): where things stand. [data/FORMAT.md](data/FORMAT.md): the exported files.
 - `make dev` runs the site (first `npm install` in `web/`). `make data` rebuilds the data (about a minute; needs Python 3.12).

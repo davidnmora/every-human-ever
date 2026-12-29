@@ -18,7 +18,7 @@ export class Markers {
       const root = document.createElement('button');
       root.type = 'button';
       root.className = event.visible ? 'marker' : 'marker hollow';
-      root.ariaLabel = `${event.name}, ${event.when}`;
+      root.ariaLabel = `${event.name}, ${event.when} AD`;
       const text = document.createElement('span');
       text.textContent = event.short ?? event.name;
       root.append(document.createElement('i'), text);
