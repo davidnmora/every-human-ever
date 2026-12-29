@@ -15,7 +15,7 @@ const vertexShader = /* glsl */ `
   attribute float aLayer;
   uniform float uT;
   uniform float uPixel;    // world units per CSS pixel
-  uniform float uHover;
+  uniform sampler2D uFocus;  // one texel per country: 1 keeps its colour, 0 fades
   uniform vec3 uGround;
   uniform vec3 uInk;
   varying vec3 vColour;
@@ -29,14 +29,15 @@ const vertexShader = /* glsl */ `
     float big = 1.0 / uPixel;                       // hexagon radius in pixels
     float gap = clamp((big - 2.5) * 0.12, 0.0, 1.2) * uPixel;
     vec3 colour = aLook.rgb;
-    if (uHover >= 0.0 && abs(aLook.w - uHover) > 0.5) colour = mix(colour, uGround, 0.62);
+    float focus = texture2D(uFocus, vec2((aLook.w + 0.5) / 256.0, 0.5)).r;
+    colour = mix(uGround, colour, 0.38 + 0.62 * focus);
     // Gaps open between hexagons on the move, so what lies behind them swells to keep the country whole.
     float swell = 1.03 + 0.4 * sin(3.14159 * uT);
     if (aLayer < 0.5) {
       size *= 1.0 - gap;
     } else if (aLayer < 1.5) {
       size *= swell + outline * clamp(big * 0.5, 1.2, 3.2) * uPixel;
-      colour = uInk;
+      colour = mix(uGround, uInk, 0.38 + 0.62 * focus);
     } else {
       size *= swell;
       colour *= mix(1.0, 0.72, outline);
@@ -65,6 +66,8 @@ export class HexField {
   private readonly state: THREE.InstancedBufferAttribute;
   private readonly look: THREE.InstancedBufferAttribute;
   private readonly layer: THREE.InstancedBufferAttribute;
+  private readonly focus = new Uint8Array(256 * 4).fill(255);
+  private readonly focusTexture = new THREE.DataTexture(this.focus, 256, 1);
   private pair = -1;
   private readonly layout: Layout;
   private readonly steps: Step[];
@@ -95,21 +98,27 @@ export class HexField {
       uniforms: {
         uT: { value: 0 },
         uPixel: { value: 1 },
-        uHover: { value: -1 },
+        uFocus: { value: this.focusTexture },
         uGround: { value: GROUND },
         uInk: { value: INK },
       },
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
+    this.setFocus(null);
+  }
+
+  /** Fade every country that is not in the set. Null brings all of them back. */
+  setFocus(countries: ReadonlySet<number> | null) {
+    for (let c = 0; c < 256; c++) this.focus.fill(!countries || countries.has(c) ? 255 : 0, c * 4, c * 4 + 4);
+    this.focusTexture.needsUpdate = true;
   }
 
   /** Show the map `t` of the way from step `k` to the next one. */
-  show(k: number, t: number, unitsPerPixel: number, hover: number) {
+  show(k: number, t: number, unitsPerPixel: number) {
     if (k !== this.pair) this.fill(k);
     this.material.uniforms.uT.value = t;
     this.material.uniforms.uPixel.value = unitsPerPixel;
-    this.material.uniforms.uHover.value = hover;
   }
 
   private fill(k: number) {

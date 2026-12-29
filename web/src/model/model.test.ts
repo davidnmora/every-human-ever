@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { parseLayout, type LayoutHead, type Population } from './data.ts';
+import { CATASTROPHES, membersOf } from './events.ts';
 import { people, yearLabel } from './format.ts';
 import { hexX, hexY, nearestHex } from './hexgrid.ts';
 import { buildSteps } from './steps.ts';
@@ -41,4 +42,20 @@ test('labels', () => {
   assert.equal(people(4501152), '4.5 million');
   assert.equal(people(8.09e9), '8.09 billion');
   assert.equal(people(999.8e6), '1.00 billion');
+});
+
+test('events: visible ones are falls in the data, the others are not', () => {
+  const total = (members: Set<number>, year: number) => {
+    const { pop } = steps[head.steps.indexOf(year)];
+    return [...members].reduce((sum, c) => sum + pop[c], 0);
+  };
+  CATASTROPHES.forEach((e, i) => {
+    assert.ok(head.steps.includes(e.from) && head.steps.includes(e.to) && e.from < e.to, e.name);
+    assert.ok(!i || CATASTROPHES[i - 1].start < e.start, `${e.name} is out of order`);
+    const members = membersOf(e, population);
+    assert.ok(members.size > 0, e.name);
+    const change = total(members, e.to) / total(members, e.from) - 1;
+    assert.equal(change < -0.03, e.visible, `${e.name}: ${change}`);
+    assert.ok(e.visible || e.why, e.name);
+  });
 });

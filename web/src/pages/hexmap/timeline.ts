@@ -4,10 +4,15 @@ import type { Step } from '../../model/steps.ts';
 import { CONTINENTS } from '../../render/palette.ts';
 
 const AXIS = 20;
-const TICKS = [-10000, -5000, 0, 1000, 1500, 1800, 1900, 1950, 2000, 2050, 2100];
+const TICKS = {
+  stretched: [-10000, -5000, 0, 1000, 1500, 1800, 1900, 1950, 2000, 2050, 2100],
+  even: [-10000, -8000, -6000, -4000, -2000, 0, 1000, 2000],
+};
+export type Axis = keyof typeof TICKS;
+const MORPH_MS = 700;
 const LINES = [5e9, 10e9];
 
-/** The population chart, which is also the slider. Its horizontal axis is time steps, not years. */
+/** The population chart, which is also the slider. The time axis is either stretched (equal steps) or even (years). */
 export class Timeline {
   /** Called with a position in steps; `done` is true when the person lets go. */
   onSeek: (at: number, done: boolean) => void = () => {};
@@ -17,6 +22,11 @@ export class Timeline {
   private readonly steps: Step[];
   private readonly population: Population;
   private at = 0;
+  private axis: Axis = 'stretched';
+  /** 0 is the stretched axis, 1 the even one. In between while it morphs. */
+  private even = 0;
+  /** Called whenever positions along the axis have changed. */
+  onLayout: () => void = () => {};
 
   constructor(root: HTMLElement, steps: Step[], population: Population) {
     this.root = root;
@@ -30,7 +40,7 @@ export class Timeline {
     const seek = (e: PointerEvent, done: boolean) => {
       const box = root.getBoundingClientRect();
       const share = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
-      this.onSeek(share * (steps.length - 1), done);
+      this.onSeek(this.stepAt(share), done);
     };
     root.addEventListener('pointerdown', (e) => {
       root.setPointerCapture(e.pointerId);
@@ -53,13 +63,48 @@ export class Timeline {
 
   set(at: number, label: string) {
     this.at = at;
-    this.playhead.style.left = `${(100 * at) / (this.steps.length - 1)}%`;
+    this.playhead.style.left = `${100 * this.share(at)}%`;
     this.root.setAttribute('aria-valuenow', String(Math.round(at)));
     this.root.setAttribute('aria-valuetext', label);
   }
 
-  /** Position of a year on the axis, in steps. */
-  private position(year: number): number {
+  setAxis(axis: Axis, animate: boolean) {
+    this.axis = axis;
+    const from = this.even;
+    const to = axis === 'even' ? 1 : 0;
+    const start = performance.now();
+    const frame = (now: number) => {
+      if (this.axis !== axis) return;
+      const t = animate ? Math.min(1, Math.max(0, (now - start) / MORPH_MS)) : 1;
+      this.even = from + (to - from) * t * t * (3 - 2 * t);
+      this.draw();
+      if (t < 1) requestAnimationFrame(frame);
+    };
+    frame(start);
+  }
+
+  /** Where a position in steps falls along the axis, from 0 to 1. */
+  share(at: number): number {
+    const last = this.steps.length - 1;
+    const k = Math.min(last - 1, Math.floor(at));
+    const [a, b] = [this.steps[k].year, this.steps[k + 1].year];
+    const first = this.steps[0].year;
+    const even = (a + (b - a) * (at - k) - first) / (this.steps[last].year - first);
+    return (at / last) * (1 - this.even) + even * this.even;
+  }
+
+  private stepAt(share: number): number {
+    let [low, high] = [0, this.steps.length - 1];
+    for (let i = 0; i < 24; i++) {
+      const middle = (low + high) / 2;
+      if (this.share(middle) < share) low = middle;
+      else high = middle;
+    }
+    return high;
+  }
+
+  /** Position of a year, in steps. */
+  position(year: number): number {
     const next = this.steps.findIndex((s) => s.year >= year);
     if (next <= 0) return Math.max(0, next);
     const [a, b] = [this.steps[next - 1].year, this.steps[next].year];
@@ -76,7 +121,7 @@ export class Timeline {
     const style = getComputedStyle(this.root);
     const { range } = this.population;
     const floor = height - AXIS;
-    const x = (at: number) => (at / (this.steps.length - 1)) * width;
+    const x = (at: number) => this.share(at) * width;
     const y = (n: number) => floor - (n / Math.max(...range.high95)) * (floor - 4);
     const now = x(this.position(this.population.lastEstimate));
 
@@ -116,17 +161,20 @@ export class Timeline {
     g.fillStyle = '#14252c';
     g.fillRect(0, floor, width, 1);
     // From the right, because the recent years matter most when there is not room for all.
+    const ticks = TICKS[this.axis];
     let taken = Infinity;
-    const first = g.measureText(yearLabel(TICKS[0])).width + 10;
-    for (const year of [...TICKS].reverse()) {
+    const first = g.measureText(yearLabel(ticks[0])).width + 10;
+    for (const year of [...ticks].reverse()) {
       const at = x(this.position(year));
       const text = yearLabel(year);
       const w = g.measureText(text).width;
       const left = Math.min(width - w, Math.max(0, at - w / 2));
-      if (left + w + 10 > taken || (left < first && year !== TICKS[0])) continue;
+      if (left + w + 10 > taken || (left < first && year !== ticks[0])) continue;
       taken = left;
       g.fillRect(Math.min(width - 1, at), floor, 1, 5);
       g.fillText(text, left, height - 2);
     }
+    this.set(this.at, this.root.getAttribute('aria-valuetext') ?? '');
+    this.onLayout();
   }
 }

@@ -2,15 +2,21 @@ import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import * as THREE from 'three';
 import { load } from '../../model/data.ts';
+import { CATASTROPHES, membersOf, type Catastrophe } from '../../model/events.ts';
 import { people, yearLabel } from '../../model/format.ts';
 import { cellKey, nearestHex } from '../../model/hexgrid.ts';
 import { buildSteps, type Box } from '../../model/steps.ts';
 import { HexField } from '../../render/hexes.ts';
 import { CONTINENTS, GROUND } from '../../render/palette.ts';
-import { View } from '../../render/view.ts';
-import { Timeline } from './timeline.ts';
+import { View, type Insets } from '../../render/view.ts';
+import { Markers } from './markers.ts';
+import { Timeline, type Axis } from './timeline.ts';
 
 const STEPS_PER_SECOND = 2.6;
+/** After picking an event, the steps it covers play at this speed, so that the loss can be seen. */
+const EVENT_STEPS_PER_SECOND = 0.7;
+/** How long playback rests on an event that shows on the map. */
+const EVENT_REST = 4;
 /** 0 always fills the space with the map; 0.5 would show its growth at full strength. */
 const GROWTH = { wide: 0.32, narrow: 0.2 };
 
@@ -37,6 +43,11 @@ let at = 0;
 let goal: number | null = null;
 let playing = false;
 let hover = -1;
+let event: Catastrophe | null = null;
+// Seconds playback still waits, and seconds before a picked event starts moving.
+let rest = 0;
+let lead = 0;
+let slow = false;
 let pointer: [number, number] | null = null;
 let dirty = true;
 
@@ -88,6 +99,7 @@ function setPlaying(on: boolean) {
 }
 
 function seek(to: number, done: boolean) {
+  showEvent(null);
   if (playing) setPlaying(false);
   if (done) goal = Math.round(to);
   else [at, goal] = [to, null];
@@ -95,9 +107,67 @@ function seek(to: number, done: boolean) {
 }
 timeline.onSeek = seek;
 
+// ---- Events ----
+
+const caption = $('#event');
+const members = new Map(CATASTROPHES.map((e) => [e, membersOf(e, population)]));
+const stepOf = (year: number) => steps.findIndex((s) => s.year === year);
+const markers = new Markers($('#markers'), timeline, CATASTROPHES, (e) => (event === e ? showEvent(null) : visit(e)));
+function visit(e: Catastrophe) {
+  if (playing) setPlaying(false);
+  showEvent(e);
+  const [from, to] = [stepOf(e.from), stepOf(e.to)];
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) at = to;
+  else [at, lead, slow] = [from, 0.7, true];
+  goal = to;
+}
+for (const [id, by] of [['#event-before', -1], ['#event-after', 1]] as const) {
+  $(id).addEventListener('click', () => {
+    const n = CATASTROPHES.length;
+    visit(CATASTROPHES[(CATASTROPHES.indexOf(event!) + by + n) % n]);
+  });
+}
+timeline.onLayout = () => markers.layout();
+
+function showEvent(e: Catastrophe | null) {
+  if (e === event) return;
+  event = e;
+  [rest, lead, slow] = [0, 0, false];
+  markers.select(e);
+  caption.hidden = !e;
+  document.body.classList.toggle('has-event', !!e);
+  dirty = true;
+  if (!e) return;
+  const within = (year: number) => {
+    const { pop } = steps[stepOf(year)];
+    return [...members.get(e)!].reduce((sum, c) => sum + pop[c], 0);
+  };
+  const [before, after] = [within(e.from), within(e.to)];
+  $('#event h2').textContent = e.name;
+  $('#event-when').textContent = e.when;
+  $('#event-toll').textContent = e.toll;
+  $('#event-data').textContent = e.visible
+    ? `On this map, the population of ${e.region} falls from ${people(before)} in ${yearLabel(e.from)} to ${people(after)} in ${yearLabel(e.to)}.`
+    : e.why!;
+  $('#event-sources').replaceChildren(
+    ...e.sources.flatMap(({ label, url }, i) => {
+      const link = el('a', label);
+      link.href = url;
+      return i ? [', ', link] : ['Source: ', link];
+    }),
+  );
+  // One small hexagon per million, hollow for those gone.
+  const [total, left] = [Math.round(before / 1e6), Math.round(after / 1e6)];
+  const tally = $('#event-tally');
+  tally.hidden = !e.visible || total > 110;
+  if (!tally.hidden) tally.replaceChildren(...Array.from({ length: total }, (_, i) => el(i < left ? 'b' : 'i')));
+}
+$('#event-close').addEventListener('click', () => showEvent(null));
+
 play.addEventListener('click', () => {
   if (!playing && at > last - 0.5) at = 0;
   goal = null;
+  showEvent(null);
   setPlaying(!playing);
 });
 
@@ -140,6 +210,7 @@ function boxAt(k: number, t: number): Box {
   const b = steps[Math.min(last, k + 1)].box;
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) };
 }
+let focused: ReadonlySet<number> | null = null;
 const widest = Math.max(...steps.map((s) => s.box.w));
 
 function draw() {
@@ -152,7 +223,9 @@ function draw() {
   showStep(near);
   timeline.set(at, `${yearLabel(steps[near].year)}, ${people(steps[near].world)} people`);
   pick();
-  field.show(k, t, view.unitsPerPixel, hover);
+  const focus = hover >= 0 ? new Set([hover]) : event ? members.get(event)! : null;
+  if (focus !== focused && !(hover >= 0 && focused?.size === 1 && focused.has(hover))) field.setFocus((focused = focus));
+  field.show(k, t, view.unitsPerPixel);
   renderer.render(scene, view.camera);
   placeLabels(k, t, near);
   reset.hidden = !view.moved;
@@ -204,19 +277,36 @@ function pick() {
   tip.hidden = true;
 }
 
+/** The map moves aside while a caption is open. `room` goes from 0 to 1. */
+let room = 0;
+let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+let captionBox = { width: 0, height: 0 };
+function makeRoom(to: number) {
+  room = to;
+  if (event) captionBox = { width: caption.offsetWidth, height: caption.offsetHeight };
+  const t = to * to * (3 - 2 * to);
+  const { top, right, bottom, left } = insets;
+  const under = Math.max(bottom, innerHeight - $('footer').offsetTop + captionBox.height + 20);
+  if (isNarrow()) view.resize(innerWidth, innerHeight, { top, right, bottom: lerp(bottom, under, t), left });
+  else view.resize(innerWidth, innerHeight, { top, right: right + t * (captionBox.width + 12), bottom, left });
+  dirty = true;
+}
+
 function resize() {
   const narrow = isNarrow();
   const short = innerHeight <= 520;
   const edge = $('header').offsetLeft;
   const head = $('header').getBoundingClientRect();
   const foot = $('footer').getBoundingClientRect();
+  document.body.style.setProperty('--foot', `${innerHeight - foot.top}px`);
   if (narrow) ranking.style.bottom = `${innerHeight - foot.top + 14}px`;
   const floor = narrow ? ranking.getBoundingClientRect().top : foot.top;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight, false);
   // On wide screens the map may rise beside the year, where there is only the Arctic.
   const top = short ? 16 : narrow ? head.bottom + 8 : head.top + head.height * 0.72;
-  view.resize(innerWidth, innerHeight, { top, right: edge, bottom: innerHeight - floor + 14, left: short ? head.right + 12 : edge });
+  insets = { top, right: edge, bottom: innerHeight - floor + 14, left: short ? head.right + 12 : edge };
+  makeRoom(room);
   timeline.draw();
   dirty = true;
 }
@@ -269,6 +359,13 @@ reset.addEventListener('click', () => {
   dirty = true;
 });
 
+for (const button of document.querySelectorAll<HTMLButtonElement>('#axis button')) {
+  button.addEventListener('click', () => {
+    for (const b of document.querySelectorAll('#axis button')) b.setAttribute('aria-pressed', String(b === button));
+    timeline.setAxis(button.value as Axis, !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  });
+}
+
 const about = $<HTMLDialogElement>('#about');
 $('#about-open').addEventListener('click', () => about.showModal());
 about.addEventListener('click', (e) => e.target === about && about.close());
@@ -278,6 +375,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     play.click();
   }
+  if (e.key === 'Escape' && !about.open) showEvent(null);
 });
 
 // ---- Start ----
@@ -295,18 +393,32 @@ let before = performance.now();
 function tick(now: number) {
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
-  if (playing) {
+  if (playing && rest > 0) {
+    rest -= dt;
+    if (rest <= 0) showEvent(null);
+  } else if (playing) {
+    const from = at;
     at = Math.min(last, at + dt * STEPS_PER_SECOND);
     dirty = true;
+    const reached = CATASTROPHES.find((e) => e.stop && from < stepOf(e.to) && at >= stepOf(e.to));
+    if (reached) {
+      at = stepOf(reached.to);
+      showEvent(reached);
+      rest = EVENT_REST;
+    }
     if (at === last) setPlaying(false);
+  } else if (lead > 0) {
+    lead -= dt;
   } else if (goal !== null) {
     const move = goal - at;
     // Short hops take a moment; long jumps do not take proportionally longer.
-    const speed = Math.max(3, Math.abs(move) * 6);
+    const speed = slow ? EVENT_STEPS_PER_SECOND : Math.max(3, Math.abs(move) * 6);
     at = Math.abs(move) <= speed * dt ? goal : at + Math.sign(move) * speed * dt;
     if (at === goal) goal = null;
     dirty = true;
   }
+  const wanted = event ? 1 : 0;
+  if (room !== wanted) makeRoom(wanted > room ? Math.min(1, room + dt * 2.5) : Math.max(0, room - dt * 2.5));
   if (dirty) {
     dirty = false;
     draw();
