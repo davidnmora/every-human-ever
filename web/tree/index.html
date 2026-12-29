@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Every human ever: the map tree</title>
+    <meta name="description" content="The map of the world's population, stacked through time into a tree. Cut it at any year." />
+    <meta name="theme-color" content="#e4e9e8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20'%3E%3Cpath fill='%23cf4a30' d='M0-9.5 8.2-4.7V4.7L0 9.5-8.2 4.7V-4.7z'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="tree" aria-hidden="true"></canvas>
+    <div id="ruler" aria-hidden="true"></div>
+    <div id="names" aria-hidden="true"></div>
+
+    <header>
+      <div>
+        <h1>Every human ever</h1>
+        <p id="year"></p>
+      </div>
+      <div id="facts">
+        <p id="alive"><strong></strong> <span></span></p>
+        <p id="key" class="note key"><i></i> = 1 million people</p>
+        <p id="reach" class="note"></p>
+      </div>
+    </header>
+    <nav aria-label="Pages">
+      <a id="flat" href="../">Hexagon map</a>
+      <b aria-current="page">Map tree</b>
+      <a href="../river/">River</a>
+    </nav>
+
+    <footer>
+      <ul id="legend" aria-label="People alive by continent"></ul>
+      <div id="controls">
+        <button id="play" type="button"></button>
+        <div id="sliders">
+          <label><span>Cut the tree at</span><input id="cut" type="range" min="0" step="any" aria-label="Year of the cut" /></label>
+          <label><span>Years in view</span><input id="span" type="range" min="0" max="1" step="any" aria-label="Years in view" /></label>
+        </div>
+      </div>
+      <div id="options">
+        <button id="about-open" type="button">About the tree</button>
+        <div id="view" class="choice" role="group" aria-label="View">
+          <span>View:</span>
+          <div>
+            <button type="button" value="side" aria-pressed="true">From the side</button>
+            <button type="button" value="above" aria-pressed="false">From above</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <div id="tip" hidden></div>
+
+    <dialog id="about">
+      <h2>About the tree</h2>
+      <p>Lay the hexagon map flat, put the map of the next year on top, and go on until 2100. The stack is this tree. <b>Cut it at any year</b> and the cut face is the hexagon map of that year, where one hexagon is one million people.</p>
+      <p>Drag the tree to turn it. “Years in view” zooms in on the time just before the cut. Equal heights are always equal numbers of years, which is why the crown looks so sudden: most people lived in the last sliver of it. The dark rings are evenly spaced in time.</p>
+      <p>The width is scaled to fit the cut, so the trunk looks thicker when you cut lower down.</p>
+      <p>A column that starts or ends in a point is a million people gained or lost, or a hexagon that changed its place within a country. From 2025 on the tree is paler, because those are projections.</p>
+      <p><b>Below 10,000 BC the tree is a sketch.</b> Nobody knows how many people there were. The trunk stands in Africa. The branches leave it in the order in which people are thought to have reached the other continents, but the routes are only drawn for looks, and several of the dates are debated. The branch to America goes around the north because people came from Asia by way of Alaska.</p>
+      <p>The trunk starts at about the time of “Mitochondrial Eve”, the most recent woman from whom everyone alive today descends through mothers only. She was not the first woman, nor the only one alive.</p>
+      <h3>Sources</h3>
+      <ul>
+        <li>Population: <a href="https://ourworldindata.org/grapher/population-long-run-with-projections">Our World in Data</a>, from HYDE 3.3, Gapminder and UN World Population Prospects 2024 (CC BY 4.0)</li>
+        <li>Country outlines: <a href="https://www.naturalearthdata.com/">Natural Earth</a></li>
+        <li>Date of Eve: <a href="https://doi.org/10.1126/science.1237619">Poznik 2013</a></li>
+        <li><a href="https://github.com/davidnmora/every-human-ever/blob/main/data/FORMAT.md">How the numbers were worked out</a>, with sources for the time before 10,000 BC</li>
+      </ul>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+
+    <script type="module" src="/src/pages/tree/main.ts"></script>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isPooled, type Layout, type Population } from '../model/data.ts';
 import { hexX, hexY, SQRT3 } from '../model/hexgrid.ts';
+import { blockMoves } from '../model/moves.ts';
 import type { Step } from '../model/steps.ts';
 import { continentColour, countryColour, GROUND, INK } from './palette.ts';
 
@@ -53,7 +54,7 @@ const vertexShader = /* glsl */ `
     vLevel = aLayer.x < 0.5 ? mix(aLayer.y, aLayer.z, uT) : 2.0;
     vEdge = 1.0 - clamp(2.0 * uPixel, 0.07, 0.3);
     vec2 centre = mix(aMove.xy, aMove.zw, uT);
-    gl_Position = projectionMatrix * viewMatrix * vec4(centre + position.xy * size, 0.0, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(centre + position.xy * size, 0.0, 1.0);
   }
 `;
 
@@ -174,7 +175,6 @@ export class HexField {
    */
   private changes(k: number, next: number) {
     const [a, b] = [this.layout.at[k], this.layout.at[next]];
-    const counts = new Map<number, Map<string, { n: number; by: [number, number] }>>();
     const net = new Map<number, number>();
     const tally = (step: Layout['at'][number], sign: number) =>
       step.slot.forEach((slot, h) => {
@@ -183,22 +183,7 @@ export class HexField {
       });
     tally(a, 1);
     tally(b, -1);
-    for (let i = 0, j = 0; i < a.slot.length && j < b.slot.length; ) {
-      if (a.slot[i] < b.slot[j]) i++;
-      else if (a.slot[i] > b.slot[j]) j++;
-      else {
-        const [dq, dr] = [b.q[j] - a.q[i], b.r[j] - a.r[i]];
-        const country = this.layout.slotCountry[a.slot[i]];
-        const shifts = counts.get(country) ?? new Map();
-        counts.set(country, shifts);
-        const shift = shifts.get(`${dq},${dr}`) ?? { n: 0, by: [hexX(dq, dr), hexY(dr)] };
-        shift.n++;
-        shifts.set(`${dq},${dr}`, shift);
-        i++;
-        j++;
-      }
-    }
-    const blocks = new Map([...counts].map(([c, shifts]) => [c, [...shifts.values()].reduce((x, y) => (y.n > x.n ? y : x)).by]));
+    const blocks = blockMoves(this.layout, k, next);
     const falls = (c: number) =>
       (this.falling === 'all' || (this.falling !== 'none' && this.falling.has(c))) && this.steps[next].pop[c] < this.steps[k].pop[c];
     const losses = new Map([...net].filter(([c, n]) => n > 0 && falls(c)));

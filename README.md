@@ -1,8 +1,9 @@
 # every-human-ever
 
-Everyone who has ever lived, in one zoomable picture. Two pages are live:
+Everyone who has ever lived, in one zoomable picture. Three pages are live:
 
 - the [hexagon map](https://davidnmora.github.io/every-human-ever/): the world's population from 10,000 BC to 2100, one hexagon per million people;
+- the [map tree](https://davidnmora.github.io/every-human-ever/tree/): those maps stacked through time, from one trunk in Africa to today's crown; cut it at any year to see that year's map;
 - the [river](https://davidnmora.github.io/every-human-ever/river/): about 105 billion lives as threads, from all of history down to one (simulated) person.
 
 More:

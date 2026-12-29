@@ -1,8 +1,8 @@
 # Progress
 
-**Next:** David reacts to the river. Then window 3, phase 6 (map tree).
+**Next:** David reacts to the map tree. Then window 4, phase 7 (family tree).
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -14,6 +14,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28, David's first feedback: steadier map, falling hexagons (`web/src/render/fallers.ts`), event cards on hover (`web/src/pages/hexmap/card.ts`), a chart that grows with time (the default), and one bar split by continent as the colour key (`continents.ts`).
 - 2026-12-28, phase 4: `pipeline/people.py` exports `people.json` (births and lifespans by continent and period). `web/src/model/`: `people.ts` (person from number, splitting), `hilbert.ts`, `stream.ts` (river cross-section), `marks.ts` (everyone in a box at a zoom level), `countries.ts`.
 - 2026-12-28, phase 5: the river, `web/river/index.html`, `web/src/pages/river/`, `web/src/render/threads.ts`. Both pages link to each other.
+- 2026-12-28, phase 6: the map tree, `web/tree/index.html`, `web/src/pages/tree/`, `web/src/model/tree.ts` (columns between steps, early routes), `web/src/render/trunk.ts`. The cut face is drawn by the hexagon map's own `HexField`; a test checks that the tree's coast at each cut is the map's.
 
 ## Decisions
 - One public repo, several pages, deployed to GitHub Pages.
@@ -37,6 +38,10 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Zooming: marks are built in a worker around the lane in focus, with positions relative to it, so precision never runs out. A new level starts out lying on its parents and splits apart, so nothing pops. A flight waits if the next level is not ready.
 - Coming closer, the view follows the focused lane and sinks to its depth; what lies above is cut away. Threads get thinner so the figures can be seen. Figures are the people alive in the year in focus, sized by age.
 - David's feedback on the river: equal lengths are always equal years (an equal-births option made no sense to him, so it is gone; this overrides `PLAN.md`), there is no random-person button (click a thread, then "Zoom in on them"), and the small map shows the hexagon map of the year in focus, bottom left.
+- Map tree: heights are always even in years. "Years in view" zooms along time only, and the width always fits the map at the cut. It opens on the last 12,000 years, cut at 2025, because with all of history in view the crown is a flat disc on a thread.
+- Map tree: the cut rests on the hexagon map's steps, and every 5,000 years before 10,000 BC. "Grow the tree" plays them. Seen from above, the tree below the cut fades so that the map can be read.
+- Map tree: only hexagons on a coast get a column (86,000 pieces, one draw call). The cross-section is the population, also in the trunk; branches still on their way are drawn at the thinnest visible width.
+- Early routes (`ROUTES` in `tree.ts`) are a sketch, and the page says so. Arrival dates are those of `pipeline/people.py`; change both together. The way to America arcs around the north of the map.
 - No UI framework so far. Reconsider Svelte in phase 8, when four pages share navigation, cards and controls; `model/` and `render/` would not change.
 
 ## Known limits
@@ -47,5 +52,6 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Africa has one hexagon, 23% full, in 10,000 BCE: the source gives it 230,000 people.
 - The step to 1600 changes most, because the population of the Americas collapses.
 - Australia and Russia are flattened: large land, few people.
+- Map tree: Africa's trunk narrows sharply just before 10,000 BC, where our early curve meets the source's low figure. It ran at 60 frames a second in headless Chrome on the Mac, also with the processor slowed four times; no real phone was tried.
 - River speed was only measured in headless Chrome on the Mac (60 frames a second, also with the processor slowed four times), not on a phone.
 - Phone performance was only tested in an emulated phone with a slowed processor, not on a real one.
