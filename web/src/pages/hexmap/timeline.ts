@@ -30,9 +30,9 @@ export class Timeline {
   private axis: Axis = 'stretched';
   /** 0 is the stretched axis, 1 the even one. In between while it morphs. */
   private even = 0;
-  private reach: Reach = 'full';
+  private reach: Reach = 'growing';
   /** 0 shows the full timeline, 1 only the past. In between while it morphs. */
-  private growing = 0;
+  private growing = 1;
   private width = 0;
   private height = 0;
   /** Highest value up to each step, UN range included. */
@@ -210,9 +210,9 @@ export class Timeline {
 
     g.font = `12px ${style.fontFamily}`;
     g.textBaseline = 'alphabetic';
-    // Two or three round numbers, whatever the chart's height stands for.
+    // Round numbers, whatever the chart's height stands for, with room for a label between them.
     const power = 10 ** Math.floor(Math.log10(ceiling));
-    const unit = [5, 2, 1, 0.5].map((m) => m * power).find((m) => ceiling / m >= 2)!;
+    const unit = [0.5, 1, 2, 5, 10].map((m) => m * power).find((m) => (m / ceiling) * floor >= 24) ?? 10 * power;
     for (let n = unit; y(n) > 0; n += unit) {
       const text = n >= 1e9 ? `${n / 1e9} billion` : `${n / 1e6} million`;
       g.fillStyle = 'rgb(20 37 44 / 0.22)';

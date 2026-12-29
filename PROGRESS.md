@@ -11,7 +11,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28, phase 3: `web/`, deployed by `.github/workflows/pages.yml` on every push.
 
 - 2026-12-28, after phase 3: mass-death events on the timeline (`web/src/model/events.ts`) and a stretched/even time axis.
-- 2026-12-28, David's first feedback: steadier map, falling hexagons (`web/src/render/fallers.ts`), event cards on hover (`web/src/pages/hexmap/card.ts`), a chart that can grow with time.
+- 2026-12-28, David's first feedback: steadier map, falling hexagons (`web/src/render/fallers.ts`), event cards on hover (`web/src/pages/hexmap/card.ts`), a chart that grows with time (the default), and one bar split by continent as the colour key (`continents.ts`).
 
 ## Decisions
 - One public repo, several pages, deployed to GitHub Pages.

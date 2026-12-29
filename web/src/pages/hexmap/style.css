@@ -55,10 +55,13 @@ h1 { font-size: 15px; font-weight: 600; }
 }
 
 footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px var(--edge) max(14px, env(safe-area-inset-bottom)); background: var(--ground); }
-#legend { display: flex; flex-wrap: wrap; gap: 2px 22px; padding: 0 0 8px 68px; list-style: none; font-size: 14px; }
-#legend li { display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
-#legend i { width: 11px; height: 12px; background: var(--c); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-#legend span { color: var(--quiet); min-width: 5.6em; }
+#legend { display: flex; gap: 2px; height: 26px; margin-bottom: 8px; padding: 0; list-style: none; font-size: 14px; line-height: 26px; }
+#legend li { flex: none; overflow: hidden; text-align: center; white-space: nowrap; color: #fff; font-variant-numeric: tabular-nums; }
+#legend li:first-child { border-radius: 4px 0 0 4px; }
+#legend li:last-child { border-radius: 0 4px 4px 0; }
+#legend .dark { color: var(--ink); }
+#legend b { font-weight: 680; }
+#legend span:not(:empty) { margin-left: 6px; }
 #controls { display: flex; align-items: flex-end; gap: 16px; }
 #play { flex: none; margin-bottom: 14px; width: 52px; height: 60px; padding: 0; background: var(--ink); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 #play svg { display: block; margin: auto; fill: var(--ground); }
@@ -70,10 +73,13 @@ footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px var(--edge
 #playhead::after { content: ''; position: absolute; left: -6px; bottom: -8px; width: 14px; height: 16px; background: var(--ink); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 #options { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 26px; margin: 4px 0 0 68px; font-size: 13px; color: var(--quiet); }
 #about-open { margin-right: auto; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
-.choice { display: flex; align-items: center; gap: 2px; }
-.choice span { margin-right: 6px; }
-.choice button { padding: 4px 9px; border-radius: 4px; }
+.choice { display: flex; align-items: center; gap: 8px; }
+/* One outlined control per choice, so that the name beside it reads as a name. */
+.choice div { display: flex; border: 1px solid var(--quiet); border-radius: 5px; overflow: hidden; }
+.choice button { padding: 3px 10px; color: var(--ink); }
+.choice button:hover { background: rgb(20 37 44 / 0.1); }
 .choice button[aria-pressed='true'] { background: var(--ink); color: var(--ground); font-weight: 600; }
+.choice button:focus-visible { outline-offset: -4px; outline-color: #cf4a30; }
 
 #markers { position: relative; height: 42px; }
 .marker { position: absolute; bottom: 2px; width: 16px; height: 40px; margin-left: -8px; padding: 0; white-space: nowrap; font-size: 13px; }
@@ -137,9 +143,7 @@ dialog form button { padding: 9px 18px; background: var(--ink); color: var(--gro
   #ranking li { display: flex; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); }
   #ranking b { font-weight: 720; min-width: 1ch; }
   #ranking span { margin-left: auto; }
-  #legend { padding-left: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 2px 14px; font-size: 13px; }
-  #legend li { white-space: nowrap; }
-  #legend span { display: none; }
+  #legend { font-size: 13px; }
   #controls { gap: 12px; }
   #play { width: 46px; height: 53px; }
   #timeline { height: 92px; }

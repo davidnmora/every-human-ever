@@ -44,7 +44,7 @@
     <button id="reset" type="button" hidden>Whole map</button>
 
     <footer>
-      <ul id="legend"></ul>
+      <ul id="legend" aria-label="People alive by continent"></ul>
       <div id="controls">
         <button id="play" type="button"></button>
         <div id="time">
@@ -58,14 +58,18 @@
       <div id="options">
         <button id="about-open" type="button">About the numbers</button>
         <div id="reach" class="choice" role="group" aria-label="Chart">
-          <span>Chart</span>
-          <button type="button" value="full" aria-pressed="true">Full timeline</button>
-          <button type="button" value="growing" aria-pressed="false">Grows over time</button>
+          <span>Chart:</span>
+          <div>
+            <button type="button" value="growing" aria-pressed="true">Grows over time</button>
+            <button type="button" value="full" aria-pressed="false">Full timeline</button>
+          </div>
         </div>
         <div id="axis" class="choice" role="group" aria-label="Time axis">
-          <span>Time axis</span>
-          <button type="button" value="stretched" aria-pressed="true">Stretched</button>
-          <button type="button" value="even" aria-pressed="false">Even</button>
+          <span>Time axis:</span>
+          <div>
+            <button type="button" value="stretched" aria-pressed="true">Stretched</button>
+            <button type="button" value="even" aria-pressed="false">Even</button>
+          </div>
         </div>
       </div>
     </footer>
@@ -78,7 +82,7 @@
       <p>History is told with <b>today’s countries</b>: “Germany” in 1500 means the people living inside Germany’s present borders. Early figures are rough estimates, and earlier ones are rougher.</p>
       <p>A partly filled hexagon stands for fewer than a million people: 300,000 people fill 30% of it. Countries with under 200,000 people are counted together, in hexagons for their continent. In 10,000 BC that is all Africa has, because the source puts only about 230,000 people there.</p>
       <p>The timeline is stretched towards the present: early steps are a thousand years, recent ones five. Switch the time axis to “Even” to give every year the same width.</p>
-      <p>Set the chart to “Grows over time” to hide what lies ahead and scale it to the most people alive so far, which makes early changes easier to see.</p>
+      <p>The chart hides what lies ahead and is scaled to the most people alive so far, which makes early changes easier to see. Set it to “Full timeline” to see everything at once.</p>
       <p>When a country’s population falls, the hexagons it loses <b>turn dark and drop off the map</b>. That is the net loss: deaths and departures beyond births and arrivals. From about 2030 on, most of it is projected ageing, not disaster.</p>
       <p>Hexagons above the chart mark <b>sudden mass deaths</b>. Click one to replay its years. Solid ones show up as a fall in the population data. Hollow ones do not, although millions died, because the source smooths over them or because births elsewhere made up the number. Death tolls are estimates, and those before 1900 are much debated.</p>
       <p>Some falls around 1800 and 1950 are not real: the source switches there from one dataset to another. They are not marked.</p>

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { parseLayout, type LayoutHead, type Population } from './data.ts';
 import { CATASTROPHES, membersOf } from './events.ts';
-import { people, yearLabel } from './format.ts';
+import { people, short, yearLabel } from './format.ts';
 import { hexX, hexY, nearestHex } from './hexgrid.ts';
 import { buildSteps } from './steps.ts';
 
@@ -50,6 +50,7 @@ test('labels', () => {
   assert.equal(people(4501152), '4.5 million');
   assert.equal(people(8.09e9), '8.09 billion');
   assert.equal(people(999.8e6), '1.00 billion');
+  assert.deepEqual([1.376e9, 55.2e6, 8.6e6, 997000, 230500].map(short), ['1.38B', '55M', '8.6M', '1.0M', '230K']);
 });
 
 test('events: visible ones are falls in the data, the others are not', () => {

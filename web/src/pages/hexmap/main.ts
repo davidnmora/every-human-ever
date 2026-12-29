@@ -8,9 +8,10 @@ import { cellKey, nearestHex } from '../../model/hexgrid.ts';
 import { buildSteps, type Box } from '../../model/steps.ts';
 import { Fallers } from '../../render/fallers.ts';
 import { HexField, type Falling } from '../../render/hexes.ts';
-import { CONTINENTS, GROUND } from '../../render/palette.ts';
+import { GROUND } from '../../render/palette.ts';
 import { View, type Insets } from '../../render/view.ts';
 import { EventCard } from './card.ts';
+import { ContinentBar } from './continents.ts';
 import { Markers } from './markers.ts';
 import { Timeline, type Axis, type Reach } from './timeline.ts';
 
@@ -72,13 +73,7 @@ const tip = $('#tip');
 const play = $<HTMLButtonElement>('#play');
 const reset = $<HTMLButtonElement>('#reset');
 
-const legend = population.continents.map((name, c) => {
-  const swatch = el('i');
-  swatch.style.setProperty('--c', CONTINENTS[c]);
-  const amount = el('span');
-  $('#legend').append(el('li', swatch, name, amount));
-  return amount;
-});
+const bar = new ContinentBar($('#legend'), population.continents);
 
 // One label per country that is ever in the top five, and per continent that ever stands alone.
 const labels = new Map<number, { root: HTMLElement; amount: Text; width: number; height: number }>();
@@ -185,7 +180,6 @@ function showStep(k: number) {
   spread.textContent = range
     ? `UN 95% range: ${(range[0] / 1e9).toFixed(2)} to ${(range[1] / 1e9).toFixed(2)} billion`
     : '';
-  legend.forEach((amount, c) => (amount.textContent = people(s.continents[c])));
   timeline.set(at, `${yearLabel(s.year)}, ${people(s.world)} people`);
   ranking.replaceChildren(
     ...s.top.map(({ country }, i) =>
@@ -230,6 +224,8 @@ function draw() {
   view.frame(box, (box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide));
   const near = Math.round(at);
   showStep(near);
+  const next = steps[Math.min(last, k + 1)].continents;
+  bar.set(steps[k].continents.map((n, c) => lerp(n, next[c], t)), steps[near].continents);
   timeline.set(at, `${yearLabel(steps[near].year)}, ${people(steps[near].world)} people`);
   pick();
   const focus = hover >= 0 ? new Set([hover]) : replay ? members.get(replay)! : null;
@@ -322,6 +318,7 @@ function resize() {
   insets = { top, right: edge, bottom: innerHeight - floor + 14, left: short ? head.right + 12 : edge };
   view.resize(innerWidth, innerHeight, insets);
   timeline.resize();
+  bar.resize();
   card.hide();
   dirty = true;
 }
