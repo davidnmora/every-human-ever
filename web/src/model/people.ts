@@ -26,7 +26,7 @@ export type Person = {
   /** Years, with fractions. */
   born: number;
   age: number;
-  /** Where they stand in their continent's part of the stream: across it, and below the surface. Both 0 to 1. */
+  /** Where they stand in their continent: across it, and below the surface. Both 0 to 1. */
   across: number;
   below: number;
 };
@@ -46,22 +46,15 @@ export function chance(c: number, k: number, i: number, purpose: number): number
 const BIRTH = 1;
 const LIFE = 2;
 const JITTER = 3;
-const PICK = 10;
 
 export const TEN = Array.from({ length: 13 }, (_, i) => 10 ** i);
 
-/**
- * Everyone, computed from counts. The births of a continent in a period form a numbered list. A mark of level L stands
- * for 10^L people in a row; the last mark of a list may stand for fewer. So the marks of every level add up exactly.
- */
+/** Everyone, computed from counts. The births of a continent in a period form a numbered list. */
 export class People {
   readonly periods: number[];
   readonly alive: number[][];
   readonly births: number[][];
   readonly firstEstimate: number;
-  /** Everyone born before each period boundary, in the whole world. */
-  readonly bornBefore: number[];
-  readonly total: number;
   private readonly life: number[][][];
   private readonly shares: number[];
   /** For every thousandth, the last of the shares that is not above it. */
@@ -77,11 +70,6 @@ export class People {
     this.shares = file.shares;
     for (let i = 0; i < 1000; i++) this.step[i] = file.shares.findLastIndex((share) => share <= i);
     this.firstEstimate = file.firstEstimate;
-    this.bornBefore = [0];
-    for (let k = 0; k + 1 < file.periods.length; k++) {
-      this.bornBefore.push(this.bornBefore[k] + file.births.reduce((sum, b) => sum + b[k], 0));
-    }
-    this.total = this.bornBefore.at(-1)!;
   }
 
   get start() {
@@ -100,25 +88,6 @@ export class People {
       else high = middle - 1;
     }
     return low;
-  }
-
-  /** Everyone born up to a year. Runs on past both ends, so that lives there keep their length. */
-  bornBy(year: number): number {
-    const k = this.periodOf(year);
-    const [a, b] = [this.periods[k], this.periods[k + 1]];
-    return this.bornBefore[k] + ((year - a) / (b - a)) * (this.bornBefore[k + 1] - this.bornBefore[k]);
-  }
-
-  /** The year by which so many people had been born. */
-  yearOf(born: number): number {
-    let [low, high] = [0, this.periods.length - 2];
-    while (low < high) {
-      const middle = (low + high + 1) >> 1;
-      if (this.bornBefore[middle] <= born) low = middle;
-      else high = middle - 1;
-    }
-    const [a, b] = [this.bornBefore[low], this.bornBefore[low + 1]];
-    return this.periods[low] + ((born - a) / (b - a)) * (this.periods[low + 1] - this.periods[low]);
   }
 
   aliveIn(year: number, c: number): number {
@@ -154,28 +123,5 @@ export class People {
       across: y + size * chance(c, k, i, JITTER + 1),
       below: z + size * chance(c, k, i, JITTER + 2),
     };
-  }
-
-  /** How many marks of a level a period has. */
-  marks(c: number, k: number, level: number): number {
-    return Math.ceil(this.births[c][k] / TEN[level]);
-  }
-
-  /** How many people a mark stands for. */
-  weight(c: number, k: number, level: number, mark: number): number {
-    return Math.min(TEN[level], this.births[c][k] - mark * TEN[level]);
-  }
-
-  /**
-   * The one person drawn for a mark. A mark and one of its ten children always share theirs, so zooming in on a mark
-   * leads to that person.
-   */
-  standsFor(c: number, k: number, level: number, mark: number): number {
-    const n = this.births[c][k];
-    for (let l = level; l > 0; l--) {
-      const children = Math.min(10, Math.ceil(n / TEN[l - 1]) - mark * 10);
-      mark = mark * 10 + Math.floor(chance(c, k, mark, PICK + l) * children);
-    }
-    return mark;
   }
 }

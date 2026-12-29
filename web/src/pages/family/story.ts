@@ -1,3 +1,4 @@
+import { ADAM_BORN } from '../../model/adam.ts';
 import type { Box } from '../../model/steps.ts';
 import { people as words, yearLabel } from '../../model/format.ts';
 import type { Id } from '../../model/people.ts';
@@ -119,8 +120,7 @@ export const TALLY = 16;
 export const ADAM = 17;
 export const COUPLE = 18;
 export const LAST = 18;
-/** Studies differ a lot. This is what the band shows, and the dot stands at the estimate of Karmin 2015. */
-export const ADAM_BORN = { from: -298_000, to: -198_000, dot: -252_000 };
+export { ADAM_BORN };
 
 export function script(f: Facts): Step[] {
   const [homeX, homeY] = f.home;

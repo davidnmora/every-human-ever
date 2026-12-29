@@ -2,7 +2,7 @@
 
 **Next:** David reacts to the family tree's story (its words, order and pace) and to the map tree, and picks the lead. Then window 5, phases 8-9 (choose the lead, recording mode).
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..19`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..19`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -18,6 +18,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28, phase 7: the family tree, `web/family/index.html`, `web/src/pages/family/` (a worker finds the relatives), `web/src/model/families.ts` (parents and children), `places.ts`, `lines.ts`, `web/src/render/strokes.ts`. `web/scripts/lines.ts` saves everyone's mother lines (part of `make data`, half a minute).
 - 2026-12-28, window 4 again, after David's feedback: the family page opens as a guided story in 13 steps (`web/src/pages/family/story.ts` has the words and shots). The free view is behind "Skip the story" and at the end; "Tell the story" leads back.
 - 2026-12-28, window 4 again, David's questions (what became of the other women's descendants, and was there an Adam): six more story steps, 14-19, and the science in the grey notes. `web/src/model/village.ts` is the example, `web/src/pages/family/village.ts` draws it.
+- 2026-12-28: David had the river removed (page, `threads.ts`, `stream.ts`, its tests). It is in git before this commit if it is ever wanted. The map tree got Eve and Adam.
 
 ## Decisions
 - Family story, steps 14-17: a small made-up village (12 couples, 10 generations), labelled as such and not part of the simulated world. Its seed was picked so that one mother line is left exactly at the end, two of Eve's daughters carry it, a neighbour with only sons is still everyone's ancestor, and each first woman is an ancestor of all or of nobody. `cast` checks this and `village.test.ts` guards it. Ordinary random villages take longer to come down to one thread.
@@ -29,7 +30,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - David's feedback on the story: no headlines; each step is a short, crisp paragraph with the key words in bold. Reza has a step of his own that says who he is (a stranger alive today) and why he is there (to test the claim on two people).
 - Family story: a picture is a `Shot`, and the page draws any mix of two. Zooms keep a point in place (`blend`). `window.tree.still(step, t)` draws any moment, for checks and for the recording mode.
 - One public repo, several pages, deployed to GitHub Pages.
-- Prototype all three 3D shapes: map tree, river, family tree. Choose the lead after seeing them.
+- Three pages are left: hexagon map, map tree, family tree. The river was tried and removed. Choose the lead from these.
 - Website first; recording mode afterwards.
 - A hexagon never changes size, so the map's area grows with the population. The camera follows most of the way (`GROWTH` in `web/src/pages/hexmap/main.ts`). The map tree can stack the layouts as they are.
 - The cartogram is our own: a least-squares rubber sheet that keeps countries upright, then a short flow-based pass for exact areas. The flow method alone smeared Europe and Russia. If the sea is too soft, Africa runs into South America; a test guards that.
@@ -45,11 +46,11 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Our total is 105 billion born by 2025, not PRB's 117: our source has fewer people in AD 1. Before 10,000 BC the curve is ours, 11 billion births with a range of 4 to 26.
 - A person is continent, period and number; their place comes from a Hilbert curve, so any run of ten is a clump. Every mark is one real (simulated) person standing for the rest, and one of its ten children is the same person. Changing `people.json` or the hashes changes who everyone is.
 - People who changed continent are counted once, where they moved to.
-- River: its cross-section is half an ellipse whose area is the population, one person per square unit; continents lie side by side. Time and width zoom at different rates, or a life would be thousands of times longer than the screen.
 - Zooming: marks are built in a worker around the lane in focus, with positions relative to it, so precision never runs out. A new level starts out lying on its parents and splits apart, so nothing pops. A flight waits if the next level is not ready.
 - Coming closer, the view follows the focused lane and sinks to its depth; what lies above is cut away. Threads get thinner so the figures can be seen. Figures are the people alive in the year in focus, sized by age.
-- David's feedback on the river: equal lengths are always equal years (an equal-births option made no sense to him, so it is gone; this overrides `PLAN.md`), there is no random-person button (click a thread, then "Zoom in on them"), and the small map shows the hexagon map of the year in focus, bottom left.
-- Map tree: heights are always even in years. "Years in view" zooms along time only, and the width always fits the map at the cut. It opens on the last 12,000 years, cut at 2025, because with all of history in view the crown is a flat disc on a thread.
+- Equal lengths are always equal years, on every page (an equal-births option made no sense to David; this overrides `PLAN.md`).
+- Map tree: heights are always even in years. "Years in view" zooms along time only, and the width always fits the map at the cut. It opens on everything, cut at 2025, so that Eve and Adam are in view (David asked for both on the main chart); before that it opened on the last 12,000 years, which shows the crown better (`#span=12000`).
+- Map tree: the picture goes down to 300,000 BC (`FLOOR`), but the tree itself still starts at 150,000 BC. From there a dashed line, a sketch, leads down to Adam and his band. Eve stands on the trunk, at the date from `lines.json`. Both are hidden from above. Adam's dates are in `web/src/model/adam.ts`, shared with the family page.
 - Map tree: the cut rests on the hexagon map's steps, and every 5,000 years before 10,000 BC. "Grow the tree" plays them. Seen from above, the tree below the cut fades so that the map can be read.
 - Map tree: only hexagons on a coast get a column (86,000 pieces, one draw call). The cross-section is the population, also in the trunk; branches still on their way are drawn at the thinnest visible width.
 - Early routes (`ROUTES` in `tree.ts`) are a sketch, and the page says so. Arrival dates are those of `pipeline/people.py`; change both together. The way to America arcs around the north of the map.
@@ -58,8 +59,8 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - In the ancestors view, each step outwards doubles the number of people. That makes "all places filled" a straight cone, which can be compared with everyone alive. It crosses 29 generations back, about 1160-1200, not 1250 as in `PLAN.md`, because our generations are 28 years.
 - Ancestors are worked out person by person for 14 generations (12 on phones).
 - People's ages were redone in phase 7: too many adults of the past lived to 100, because the top 4% of ages were spread evenly. Everyone kept their birth and place, but ages changed, on the river too.
-- On phones the links to the pages take the place of the title, since there are four of them.
-- No UI framework so far. Reconsider Svelte in phase 8, when four pages share navigation, cards and controls; `model/` and `render/` would not change.
+- On phones the links to the pages take the place of the title.
+- No UI framework so far. Reconsider Svelte in phase 8, when three pages share navigation, cards and controls; `model/` and `render/` would not change.
 
 ## Known limits
 - Individual lives do not vary by country within a continent, only by continent and period.
@@ -70,7 +71,6 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - The step to 1600 changes most, because the population of the Americas collapses.
 - Australia and Russia are flattened: large land, few people.
 - Map tree: Africa's trunk narrows sharply just before 10,000 BC, where our early curve meets the source's low figure. It ran at 60 frames a second in headless Chrome on the Mac, also with the processor slowed four times; no real phone was tried.
-- River speed was only measured in headless Chrome on the Mac (60 frames a second, also with the processor slowed four times), not on a phone.
 - Family tree: a man's children take 1 to 2 seconds to find in recent centuries ("Looking for children"). Brothers and sisters are those of the same mother; half-siblings through the father are not shown. How often people moved is a guess, and it sets how soon ancestors repeat. 60 frames a second in headless Chrome on the Mac; no real phone was tried.
 - Family story: steps 14-19 ran at 60 frames a second in headless Chrome on the Mac; steps 1-13 were not measured (the display was asleep then). Checked on desktop and on an emulated phone, not on a real one.
 - Phone performance was only tested in an emulated phone with a slowed processor, not on a real one.

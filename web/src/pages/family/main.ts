@@ -1077,9 +1077,7 @@ function centre(id: Id, keepZoom = false) {
   waiting = true;
   ask({ ask: 'root', id, most: MOST });
   if (!keepZoom) leaving = true;
-  const name = `person=${id.c}.${id.k}.${id.i}`;
-  if (!story) history.replaceState(null, '', `#${name}`);
-  $<HTMLAnchorElement>('#to-river').href = `../river/#${name}`;
+  if (!story) history.replaceState(null, '', `#person=${id.c}.${id.k}.${id.i}`);
 }
 let waiting = true;
 /** Whether to zoom in on the family that is coming. */

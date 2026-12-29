@@ -1,14 +1,17 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import * as THREE from 'three';
+import { ADAM_BORN } from '../../model/adam.ts';
 import { load } from '../../model/data.ts';
 import { people as words, yearLabel } from '../../model/format.ts';
 import { cellKey, nearestHex } from '../../model/hexgrid.ts';
+import type { LinesHead } from '../../model/lines.ts';
 import { People, type PeopleFile } from '../../model/people.ts';
 import { buildSteps } from '../../model/steps.ts';
 import { buildTree } from '../../model/tree.ts';
 import { HexField } from '../../render/hexes.ts';
-import { GROUND } from '../../render/palette.ts';
+import { continentColour, GROUND, INK } from '../../render/palette.ts';
+import { Dots, Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
 import { Trunk } from '../../render/trunk.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
 
@@ -17,8 +20,8 @@ const TODAY = 2025;
 const PACE = { early: 5, maps: 2.6 };
 /** The fewest years in view. */
 const SHORTEST = 200;
-/** Years in view at first: as many as there are maps for. */
-const OPENING = 12_000;
+/** Where the picture ends. The tree starts later; what is below it is a sketch that leads to Adam. */
+const FLOOR = -300_000;
 /** As on the hexagon map: 0 always fills the space, 0.5 would show its growth at full strength. */
 const GROWTH = 0.12;
 const TILT = { side: innerWidth < innerHeight ? 0.45 : 0.34, above: Math.PI / 2, least: 0.06 };
@@ -33,13 +36,12 @@ const ICONS = {
 };
 
 const DATA = `${import.meta.env.BASE_URL}../`;
-const [{ population, layout }, file] = await Promise.all([
-  load(DATA),
-  fetch(`${DATA}data/people.json`).then((r) => {
-    if (!r.ok) throw new Error(`people.json: ${r.status}`);
-    return r.json() as Promise<PeopleFile>;
-  }),
-]);
+const get = async <T>(name: string): Promise<T> => {
+  const r = await fetch(`${DATA}data/${name}`);
+  if (!r.ok) throw new Error(`${name}: ${r.status}`);
+  return r.json();
+};
+const [{ population, layout }, file, lines] = await Promise.all([load(DATA), get<PeopleFile>('people.json'), get<LinesHead>('lines.json')]);
 const people = new People(file);
 const steps = buildSteps(population, layout);
 const tree = buildTree(population, layout, people);
@@ -50,14 +52,14 @@ const tree = buildTree(population, layout, people);
 const early = people.periods.filter((y) => y < layout.steps[0]);
 const notches = [...early, ...layout.steps];
 const last = notches.length - 1;
-const EVERYTHING = notches[last] - notches[0];
+const EVERYTHING = notches[last] - FLOOR;
 /** The cut, in notches. `goal` is where it is heading. */
 let at = notches.indexOf(TODAY);
 let goal: number | null = null;
 let playing = false;
 let speed = 0;
 /** Years in view, as the position of its slider: 0 is all of them. */
-let near = 0.5;
+let near = 0;
 let turn = 0;
 let tilt = TILT.side;
 let tiltGoal: number | null = null;
@@ -93,6 +95,27 @@ const stand = new THREE.Group();
 stand.add(trunk.mesh, face);
 scene.add(stand);
 
+/** Eve stands on the trunk, Adam on a dashed line below it: he lived before the first estimate of how many people there were. */
+const eveBorn = people.person(lines.eve).born;
+const [rootX, rootY] = tree.place;
+const [band, root, marks] = [new Strokes(true, true), new Strokes(true), new Dots()];
+marks.mesh.renderOrder = 6;
+scene.add(band.mesh, root.mesh, marks.mesh);
+{
+  const piece = (a: number, b: number, colour: THREE.Color): Stroke => ({ a: [rootX, a, -rootY, 1], b: [rootX, b, -rootY, 1], colour });
+  const shades = Array.from({ length: 60 }, (_, i) => {
+    const year = (t: number) => lerp(ADAM_BORN.from, ADAM_BORN.to, t);
+    // Darkest in the middle, because the date is a range without sharp ends.
+    const t = clamp(Math.min(i, 59 - i) / 21, 0, 1);
+    return piece(year(i / 60), year((i + 1) / 60), INK.clone().lerp(GROUND, 1 - 0.24 * t * t * (3 - 2 * t)));
+  });
+  band.set(shades);
+  const dashes: Stroke[] = [];
+  const dash = 6000;
+  for (let year = people.start; year > ADAM_BORN.dot; year -= dash) dashes.push(piece(year, Math.max(ADAM_BORN.dot, year - dash * 0.5), INK));
+  root.set(dashes);
+}
+
 let room = { top: 0, bottom: 1, left: 0, right: 1 };
 /** Height of the years in view, in scene units; the map at the cut is about 1 wide. */
 let height = 0.75;
@@ -111,7 +134,7 @@ let pose: Pose;
 function place() {
   const cut = yearAt(at);
   const span = spanOf(near);
-  const from = Math.max(notches[0], cut - span);
+  const from = Math.max(FLOOR, cut - span);
   const s = Math.max(0, at - early.length);
   const k = Math.min(steps.length - 1, Math.floor(s));
   const [a, b] = [steps[k].box, steps[Math.min(steps.length - 1, k + 1)].box];
@@ -155,16 +178,36 @@ function place() {
 /** Scene units per pixel at the cut. */
 const pixel = () => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.length()) / innerHeight;
 
+function drawRoots() {
+  const { cut, from, tall, wide, middle, level } = pose;
+  const unit = (2 * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight;
+  // From above they would shine through the map. They fade with the lower end of the tree.
+  const shown = clamp((1.15 - tilt) / 0.15, 0, 1);
+  const at = pixel();
+  const frame = (width: number, least: number): Frame => ({
+    centre: [middle[0], -middle[1]], scale: wide, year: cut - level / tall, tall: -tall, pixel: unit, strength: shown, width: width * at, least, until: from,
+  });
+  band.frame(frame(13, 0));
+  root.frame(frame(1.5, 1.5));
+  const colour = continentColour(lines.eve.c);
+  marks.set([
+    ...(cut > eveBorn ? [{ at: [rootX, eveBorn, -rootY] as [number, number, number], colour, female: true, size: 1 }] : []),
+    { at: [rootX, ADAM_BORN.dot, -rootY], colour, female: false, size: 1 },
+  ]);
+  marks.frame(frame(8, 6));
+}
+
 function draw() {
   place();
   const { cut, from, span, tall, wide, middle, level } = pose;
   trunk.frame({
     from, cut, tall, wide, middle, pixel: pixel() / wide,
-    fade: from > notches[0] ? span * 0.16 : 0,
+    fade: from > FLOOR ? span * 0.16 : 0,
     ring: RINGS.find((r) => span / r <= 16)!,
     // From above, what lies below would fill the seas.
     pale: 0.86 * clamp((tilt - 1) / 0.5, 0, 1),
   });
+  drawRoots();
   const s = at - early.length;
   field.mesh.visible = s >= 0;
   if (s >= 0) {
@@ -256,7 +299,6 @@ function write(level: number) {
       node.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-100%, -50%)`;
     };
     tick(cut, yearLabel(year), true);
-    if (from === notches[0]) tick(from, 'Eve');
     if (cut > TODAY && from < TODAY) tick(TODAY, 'Today');
     const every = RINGS.find((r) => span / r <= 8) ?? 50_000;
     for (let y = Math.ceil(from / every) * every; y < cut; y += every) if (y !== from) tick(y, yearLabel(y));
@@ -283,6 +325,15 @@ function write(level: number) {
   if (!sketch && !playing) {
     for (const { country, x, y } of steps[s].top) name(...spot(x, y, cut), population.countries[country].name, words(steps[s].pop[country]));
     for (const { continent, x, y } of steps[s].alone) name(...spot(x, y, cut), population.continents[continent], '', -16);
+  }
+  if (upright) {
+    const root = (year: number, title: string, more: string) => {
+      if (year < from || year > cut) return;
+      const [px, py] = spot(rootX, rootY, year);
+      name(px + 26 + (Math.max(title.length, more.length) * 7.6) / 2, py, title, more);
+    };
+    root(eveBorn, 'Eve', `about ${yearLabel(roundly(eveBorn))}`);
+    root(ADAM_BORN.dot, 'Adam', `perhaps ${yearLabel(Math.round(ADAM_BORN.dot / 50_000) * 50_000)}`);
   }
   const axis = toScreen(0, 0, 0)[0] - 1;
   for (const { continent, x, y, year: reached } of tree.arrivals) {
@@ -474,7 +525,7 @@ await document.fonts.load("780 40px 'Archivo Variable'").catch(() => {});
   const year = Number(asked.get('year') ?? NaN);
   if (year >= notches[0] && year <= notches[last]) at = notchOf(year);
   const span = Number(asked.get('span') ?? NaN);
-  near = nearOf(span > 0 ? span : OPENING);
+  near = nearOf(span > 0 ? span : EVERYTHING);
   if (asked.get('view') === 'above') tilt = TILT.above;
 }
 place();

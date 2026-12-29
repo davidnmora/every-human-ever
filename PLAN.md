@@ -8,7 +8,7 @@ One GitHub Pages site showing everyone who has ever lived, about 117 billion peo
 |---|---|
 | **Hex map** | One hexagon per million people, 10,000 BCE to 2100. Time slider, top-five outlines, population chart with projection range. |
 | **Map tree** | The hex map lies flat and time runs upward. The trunk stands in Africa, branches leave as people reach each continent, and the crown bursts open near today. |
-| **River** | The same people as one stream from Eve to 2100, as thick as the population at each moment, with a small linked map. |
+| **River** (built, then removed on 2026-12-28) | The same people as one stream from Eve to 2100, as thick as the population at each moment, with a small linked map. |
 | **Family tree** | Simulated parents and children. You start at one person today and climb. |
 
 The hex map comes first because the map tree is that map stacked through time: cut the tree at any year and the cut face is the hex map for that year.
