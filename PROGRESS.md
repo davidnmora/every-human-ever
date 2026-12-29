@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** David reacts to the family tree's story (its words, order and pace) and to the map tree, and picks the lead. Then window 5, phases 8-9 (choose the lead, recording mode).
+**Next:** `LINEAGES.md`: rework who descends from whom so that maternal lines follow real genetics and migration, explain the lines better, and replace Reza with someone in the Americas. Start with its phase 1. After that: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode).
 
 Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..25`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
 
