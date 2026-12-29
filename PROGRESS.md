@@ -1,12 +1,26 @@
 # Progress
 
-**Next:** Window 1, phases 1-3 (population data, hexagon layouts, live hexagon map). Phase 1 done; next is phase 2.
+**Next:** David reacts to the look of the hexagon map. Then window 2, phases 4-5 (people model, river). Start with phase 4.
+
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
-- Phase 1: `pipeline/download.py`, `population.py`, tests; exports `population.json` (`data/FORMAT.md`). Setup: `python3.12 -m venv .venv`, install `requirements.txt`.
+- 2026-12-28, phase 1: `pipeline/download.py`, `population.py`. Exports `population.json`.
+- 2026-12-28, phase 2: `pipeline/geography.py` (projection, shapes), `cartogram.py` (stretching), `layout.py` (filling, matching). Exports `layout.json` and `layout.bin`; per-step movement in `data/layout-report.txt`.
+- 2026-12-28, phase 3: `web/`, deployed by `.github/workflows/pages.yml` on every push.
 
 ## Decisions
 - One public repo, several pages, deployed to GitHub Pages.
 - Prototype all three 3D shapes: map tree, river, family tree. Choose the lead after seeing them.
 - Website first; recording mode afterwards.
+- A hexagon never changes size, so the map's area grows with the population. The camera follows most of the way (`GROWTH` in `web/src/pages/hexmap/main.ts`). The map tree can stack the layouts as they are.
+- The cartogram is our own: a least-squares rubber sheet that keeps countries upright, then a short flow-based pass for exact areas. The flow method alone smeared Europe and Russia. If the sea is too soft, Africa runs into South America; a test guards that.
+- Each step's hexagons are an exact assignment (linear programme) to one lattice, matched to the step before country by country. A hexagon never changes country.
+- Look: pale ground, one hue per continent, a shade per country, dark outlines, Archivo in its wide cut. The population chart is the slider.
+
+## Known limits
+- Africa has no hexagon in 10,000 BCE: the source gives it 230,000 people. The page says so.
+- The steps around 1600 move most, because the population of the Americas collapses.
+- Australia and Russia are flattened: large land, few people.
+- Phone performance was only tested in an emulated phone with a slowed processor, not on a real one.

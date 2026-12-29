@@ -1,6 +1,6 @@
 """Hexagon layouts: one hexagon per million people at each time step, matched from step to step.
 
-Run directly to write web/public/data/layout.json and layout.bin.gz (see data/FORMAT.md), and a build report.
+Run directly to write web/public/data/layout.json and layout.bin (see data/FORMAT.md), and a build report.
 """
 
 import gzip
@@ -268,7 +268,7 @@ def export():
         "steps": steps, "counts": [len(l) for l in layouts],
     }
     (OUT / "layout.json").write_text(json.dumps(head, separators=(",", ":")))
-    (OUT / "layout.bin.gz").write_bytes(gzip.compress(data, 9, mtime=0))
+    (OUT / "layout.bin").write_bytes(gzip.compress(data, 9, mtime=0))
     travel = []
     for (sa, la), (sb, lb) in zip(sorted_steps[:-1], sorted_steps[1:]):
         _, i, j = np.intersect1d(sa, sb, return_indices=True)
@@ -284,7 +284,7 @@ def export():
         report.append(f"{y:>6} {len(layouts[k]):>7} {len(slots[k]) - both:>5} {len(slots[k - 1]) - both:>5}"
                       f" {np.median(t) if len(t) else 0:>8.2f} {np.percentile(t, 99) if len(t) else 0:>8.2f}")
     (ROOT / "data" / "layout-report.txt").write_text("\n".join(report) + "\n")
-    print(f"{len(steps)} steps, {len(slot_country)} slots, {(OUT / 'layout.bin.gz').stat().st_size:,} bytes")
+    print(f"{len(steps)} steps, {len(slot_country)} slots, {(OUT / 'layout.bin').stat().st_size:,} bytes")
 
 
 if __name__ == "__main__":

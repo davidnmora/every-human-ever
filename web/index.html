@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Every human ever: the hexagon map</title>
+    <meta name="description" content="The world's population from 10,000 BCE to 2100. Every hexagon is one million people." />
+    <meta name="theme-color" content="#e4e9e8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20'%3E%3Cpath fill='%23cf4a30' d='M0-9.5 8.2-4.7V4.7L0 9.5-8.2 4.7V-4.7z'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="map" aria-hidden="true"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+
+    <header>
+      <h1>Every human ever</h1>
+      <p id="year"></p>
+      <p id="total"><strong></strong> <span></span></p>
+      <p class="note">Each hexagon is one million people</p>
+      <p class="note" id="spread"></p>
+    </header>
+
+    <ol id="ranking"></ol>
+
+    <button id="reset" type="button" hidden>Whole map</button>
+
+    <footer>
+      <ul id="legend"></ul>
+      <div id="controls">
+        <button id="play" type="button"></button>
+        <div id="timeline" role="slider" tabindex="0" aria-label="Year">
+          <canvas></canvas>
+          <div id="playhead"></div>
+        </div>
+      </div>
+      <button id="about-open" type="button">About the numbers</button>
+    </footer>
+
+    <div id="tip" hidden></div>
+
+    <dialog id="about">
+      <h2>About the numbers</h2>
+      <p>One hexagon is one million people. It is always the same size, so the map grows as the population does. Countries are stretched so that their area matches the people living there.</p>
+      <p>History is told with <b>today’s countries</b>: “Germany” in 1500 means the people living inside Germany’s present borders. Early figures are rough estimates, and earlier ones are rougher.</p>
+      <p>A country with too few people for a hexagon of its own is counted with its neighbours. In 10,000 BCE five hexagons cover the whole world, and Africa’s estimate, about 230,000 people, is too small to get one.</p>
+      <p>The timeline is stretched towards the present: early steps are a thousand years, recent ones five.</p>
+      <p>From 2024 on, these are United Nations projections. The shaded band on the chart is the UN’s 95% range for the world total.</p>
+      <h3>Sources</h3>
+      <ul>
+        <li>Population: <a href="https://ourworldindata.org/grapher/population-long-run-with-projections">Our World in Data</a>, from HYDE 3.3, Gapminder and UN World Population Prospects 2024 (CC BY 4.0), with <a href="https://github.com/davidnmora/every-human-ever/blob/main/data/FORMAT.md">small border fixes</a></li>
+        <li>Projection range: <a href="https://population.un.org/wpp/">UN World Population Prospects 2024</a> (CC BY 3.0 IGO)</li>
+        <li>Country outlines: <a href="https://www.naturalearthdata.com/">Natural Earth</a></li>
+        <li>Inspired by <a href="https://www.youtube.com/shorts/S4qkMsPTtsE">Howtown’s video on 12,100 years of population change</a></li>
+      </ul>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+
+    <script type="module" src="/src/pages/hexmap/main.ts"></script>
+  </body>
+</html>

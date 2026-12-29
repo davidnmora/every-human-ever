@@ -1,0 +1,316 @@
+import '@fontsource-variable/archivo/wdth.css';
+import './style.css';
+import * as THREE from 'three';
+import { load } from '../../model/data.ts';
+import { people, yearLabel } from '../../model/format.ts';
+import { cellKey, nearestHex } from '../../model/hexgrid.ts';
+import { buildSteps, type Box } from '../../model/steps.ts';
+import { HexField } from '../../render/hexes.ts';
+import { CONTINENTS, GROUND } from '../../render/palette.ts';
+import { View } from '../../render/view.ts';
+import { Timeline } from './timeline.ts';
+
+const STEPS_PER_SECOND = 2.6;
+/** 0 always fills the space with the map; 0.5 would show its growth at full strength. */
+const GROWTH = { wide: 0.32, narrow: 0.2 };
+
+const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, ...children: (Node | string)[]) => {
+  const node = document.createElement(tag);
+  node.append(...children);
+  return node;
+};
+/** Phones held upright: labels are numbers, explained by a list below the map. The same rule is in style.css. */
+const isNarrow = () => innerWidth <= 760 && innerHeight > 520;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ICONS = {
+  play: '<svg width="20" height="22" viewBox="0 0 20 22"><path d="M4 2 19 11 4 20z"/></svg>',
+  pause: '<svg width="20" height="22" viewBox="0 0 20 22"><path d="M3 3h5v16H3zM12 3h5v16h-5z"/></svg>',
+};
+
+const { population, layout } = await load(import.meta.env.BASE_URL);
+const steps = buildSteps(population, layout);
+const last = steps.length - 1;
+
+// Where we are, in steps. `goal` is where a released slider or key press is heading.
+let at = 0;
+let goal: number | null = null;
+let playing = false;
+let hover = -1;
+let pointer: [number, number] | null = null;
+let dirty = true;
+
+const canvas = $<HTMLCanvasElement>('#map');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setClearColor(GROUND, 1);
+const scene = new THREE.Scene();
+const field = new HexField(layout, steps, population);
+scene.add(field.mesh);
+const view = new View();
+const timeline = new Timeline($('#timeline'), steps, population);
+
+const yearText = $('#year');
+const totalNumber = $('#total strong');
+const totalWord = $('#total span');
+const spread = $('#spread');
+const ranking = $('#ranking');
+const tip = $('#tip');
+const play = $<HTMLButtonElement>('#play');
+const reset = $<HTMLButtonElement>('#reset');
+
+const legend = population.continents.map((name, c) => {
+  const swatch = el('i');
+  swatch.style.setProperty('--c', CONTINENTS[c]);
+  const amount = el('span');
+  $('#legend').append(el('li', swatch, name, amount));
+  return amount;
+});
+
+// One label per country that is ever in the top five.
+const labels = new Map<number, { root: HTMLElement; amount: Text; width: number; height: number }>();
+for (const country of new Set(steps.flatMap((s) => s.top.map((t) => t.country)))) {
+  const amount = document.createTextNode('');
+  const root = el('div', el('b', population.countries[country].name), amount);
+  root.className = 'label';
+  $('#labels').append(root);
+  labels.set(country, { root, amount, width: 0, height: 0 });
+}
+
+const ranges = new Map(population.range.years.map((y, i) => [y, [population.range.low95[i], population.range.high95[i]]]));
+
+function setPlaying(on: boolean) {
+  playing = on;
+  play.innerHTML = on ? ICONS.pause : ICONS.play;
+  play.ariaLabel = on ? 'Pause' : 'Play';
+  if (!on && goal === null) goal = Math.round(at);
+  dirty = true;
+}
+
+function seek(to: number, done: boolean) {
+  if (playing) setPlaying(false);
+  if (done) goal = Math.round(to);
+  else [at, goal] = [to, null];
+  dirty = true;
+}
+timeline.onSeek = seek;
+
+play.addEventListener('click', () => {
+  if (!playing && at > last - 0.5) at = 0;
+  goal = null;
+  setPlaying(!playing);
+});
+
+// ---- Text that depends only on the nearest step ----
+
+let shown = -1;
+function showStep(k: number) {
+  if (k === shown) return;
+  shown = k;
+  const s = steps[k];
+  yearText.textContent = yearLabel(s.year);
+  totalNumber.textContent = people(s.world);
+  totalWord.textContent = s.projected ? 'people, projected' : 'people alive';
+  const range = s.projected && ranges.get(s.year);
+  spread.textContent = range
+    ? `UN 95% range: ${(range[0] / 1e9).toFixed(2)} to ${(range[1] / 1e9).toFixed(2)} billion`
+    : '';
+  legend.forEach((amount, c) => (amount.textContent = people(s.continents[c])));
+  timeline.set(at, `${yearLabel(s.year)}, ${people(s.world)} people`);
+  ranking.replaceChildren(
+    ...s.top.map(({ country }, i) =>
+      el('li', el('b', String(i + 1)), population.countries[country].name, el('span', people(s.pop[country]))),
+    ),
+  );
+  const top = new Map(s.top.map((t, i) => [t.country, i + 1]));
+  for (const [country, label] of labels) {
+    const { root, amount } = label;
+    const rank = top.get(country);
+    root.hidden = !rank;
+    root.dataset.rank = String(rank ?? '');
+    amount.data = people(s.pop[country]);
+    if (rank) [label.width, label.height] = [root.offsetWidth, root.offsetHeight];
+  }
+}
+
+// ---- Drawing ----
+
+function boxAt(k: number, t: number): Box {
+  const a = steps[k].box;
+  const b = steps[Math.min(last, k + 1)].box;
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) };
+}
+const widest = Math.max(...steps.map((s) => s.box.w));
+
+function draw() {
+  const k = Math.min(last, Math.floor(at));
+  const share = at - k;
+  const t = share * share * (3 - 2 * share);
+  const box = boxAt(k, t);
+  view.frame(box, (box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide));
+  const near = Math.round(at);
+  showStep(near);
+  timeline.set(at, `${yearLabel(steps[near].year)}, ${people(steps[near].world)} people`);
+  pick();
+  field.show(k, t, view.unitsPerPixel, hover);
+  renderer.render(scene, view.camera);
+  placeLabels(k, t, near);
+  reset.hidden = !view.moved;
+  document.body.classList.toggle('zoomed', view.moved);
+}
+
+function placeLabels(k: number, t: number, near: number) {
+  const a = new Map(steps[k].top.map((p) => [p.country, p]));
+  const b = new Map(steps[Math.min(last, k + 1)].top.map((p) => [p.country, p]));
+  const narrow = isNarrow();
+  const placed: { x: number; y: number; w: number; h: number }[] = [];
+  for (const { country, hexagons } of steps[near].top) {
+    const from = a.get(country) ?? b.get(country)!;
+    const to = b.get(country) ?? from;
+    const [x, middle] = view.toScreen(lerp(from.x, to.x, t), lerp(from.y, to.y, t));
+    const { root, width, height } = labels.get(country)!;
+    const w = narrow ? 14 : width;
+    const h = narrow ? 18 : height;
+    // Half the width of the country, were it round. A label that does not fit goes underneath, or above.
+    const radius = Math.sqrt(hexagons * 0.83) / view.unitsPerPixel;
+    const outside = radius + h / 2 + 4;
+    const spots = narrow || radius > 28 ? [0, outside, -outside] : [outside, -outside, outside + h];
+    const free = (dy: number) =>
+      placed.every((p) => Math.abs(p.x - x) > (p.w + w) / 2 + 3 || Math.abs(p.y - middle - dy) > (p.h + h) / 2);
+    const y = middle + (spots.find(free) ?? spots[0]);
+    placed.push({ x, y, w, h });
+    root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+  }
+}
+
+function pick() {
+  hover = -1;
+  if (pointer && !playing && Math.abs(at - Math.round(at)) < 0.02) {
+    const s = steps[Math.round(at)];
+    hover = s.cells.get(cellKey(...nearestHex(...view.toWorld(...pointer)))) ?? -1;
+    if (hover >= 0) {
+      const n = s.pop[hover];
+      tip.replaceChildren(el('b', population.countries[hover].name), `${people(n)} people`);
+      if (n < 5e5) tip.append(el('small', 'This hexagon also stands for people in neighbouring countries.'));
+      tip.hidden = false;
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const x = Math.min(innerWidth - w - 8, Math.max(8, pointer[0] + 16));
+      const y = pointer[1] - h - 14 < 8 ? pointer[1] + 20 : pointer[1] - h - 14;
+      tip.style.transform = `translate(${x}px, ${y}px)`;
+      return;
+    }
+  }
+  tip.hidden = true;
+}
+
+function resize() {
+  const narrow = isNarrow();
+  const short = innerHeight <= 520;
+  const edge = $('header').offsetLeft;
+  const head = $('header').getBoundingClientRect();
+  const foot = $('footer').getBoundingClientRect();
+  if (narrow) ranking.style.bottom = `${innerHeight - foot.top + 14}px`;
+  const floor = narrow ? ranking.getBoundingClientRect().top : foot.top;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  // On wide screens the map may rise beside the year, where there is only the Arctic.
+  const top = short ? 16 : narrow ? head.bottom + 8 : head.top + head.height * 0.72;
+  view.resize(innerWidth, innerHeight, { top, right: edge, bottom: innerHeight - floor + 14, left: short ? head.right + 12 : edge });
+  timeline.draw();
+  dirty = true;
+}
+addEventListener('resize', resize);
+
+// ---- Pan, zoom and hover ----
+
+const pointers = new Map<number, [number, number]>();
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (e.pointerType !== 'mouse') pointer = [e.clientX, e.clientY];
+  dirty = true;
+});
+canvas.addEventListener('pointermove', (e) => {
+  const before = pointers.get(e.pointerId);
+  if (before) {
+    if (pointers.size === 1) {
+      view.pan(e.clientX - before[0], e.clientY - before[1]);
+    } else {
+      const [other] = [...pointers].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
+      const span = (p: [number, number]) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
+      view.zoomAt((e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2, span([e.clientX, e.clientY]) / span(before));
+      view.pan((e.clientX - before[0]) / 2, (e.clientY - before[1]) / 2);
+    }
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  }
+  if (e.pointerType === 'mouse') pointer = [e.clientX, e.clientY];
+  else if (before && Math.hypot(e.movementX, e.movementY) > 3) pointer = null;
+  dirty = true;
+});
+const release = (e: PointerEvent) => pointers.delete(e.pointerId);
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'mouse') pointer = null;
+  dirty = true;
+});
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    view.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0022)));
+    dirty = true;
+  },
+  { passive: false },
+);
+reset.addEventListener('click', () => {
+  view.reset();
+  dirty = true;
+});
+
+const about = $<HTMLDialogElement>('#about');
+$('#about-open').addEventListener('click', () => about.showModal());
+about.addEventListener('click', (e) => e.target === about && about.close());
+
+addEventListener('keydown', (e) => {
+  if (e.key === ' ' && e.target === document.body) {
+    e.preventDefault();
+    play.click();
+  }
+});
+
+// ---- Start ----
+
+await document.fonts.load("780 40px 'Archivo Variable'").catch(() => {});
+showStep(0);
+const asked = steps.findIndex((s) => s.year === Number(new URLSearchParams(location.hash.slice(1)).get('year') ?? NaN));
+if (asked >= 0) at = asked;
+setPlaying(false);
+goal = null;
+resize();
+if (asked < 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => !playing && at === 0 && setPlaying(true), 1400);
+
+let before = performance.now();
+function tick(now: number) {
+  const dt = Math.min(0.1, (now - before) / 1000);
+  before = now;
+  if (playing) {
+    at = Math.min(last, at + dt * STEPS_PER_SECOND);
+    dirty = true;
+    if (at === last) setPlaying(false);
+  } else if (goal !== null) {
+    const move = goal - at;
+    // Short hops take a moment; long jumps do not take proportionally longer.
+    const speed = Math.max(3, Math.abs(move) * 6);
+    at = Math.abs(move) <= speed * dt ? goal : at + Math.sign(move) * speed * dt;
+    if (at === goal) goal = null;
+    dirty = true;
+  }
+  if (dirty) {
+    dirty = false;
+    draw();
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);

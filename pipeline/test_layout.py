@@ -11,7 +11,7 @@ from paths import OUT
 @pytest.fixture(scope="module")
 def data():
     head = json.loads((OUT / "layout.json").read_text())
-    raw = gzip.decompress((OUT / "layout.bin.gz").read_bytes())
+    raw = gzip.decompress((OUT / "layout.bin").read_bytes())
     n, total = head["slots"], sum(head["counts"])
     assert len(raw) == 2 * n + 6 * total
     country = np.frombuffer(raw, "<u2", n)

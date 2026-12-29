@@ -19,7 +19,7 @@ Border fixes: Serbia before 1800 includes Montenegro; Kosovo is separate from 19
 Netherlands Antilles before 1950; Ireland is the whole island before 1950, and before 1800, where the source has
 no figure, it is whatever remains of the world total.
 
-## layout.json (version 1) and layout.bin.gz
+## layout.json (version 1) and layout.bin
 
 One hexagon per million people at 83 time steps: every source year to 1800, then every 10 years to 1950 and every 5
 to 2100. `layout.json` has:
@@ -32,7 +32,7 @@ to 2100. `layout.json` has:
 | `steps`, `counts` | Year and number of hexagons of each step. |
 | `slots` | Number of slots. A slot is one hexagon followed for as long as it exists. |
 
-`layout.bin.gz` is little-endian, gzipped, with these columns one after another (`total` is the sum of `counts`):
+`layout.bin` is little-endian and gzipped (GitHub Pages does not compress binaries), with these columns one after another (`total` is the sum of `counts`):
 
 | Column | Type | Length |
 |---|---|---|

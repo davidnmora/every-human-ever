@@ -1,5 +1,9 @@
 # every-human-ever
 
-Everyone who has ever lived, from Mitochondrial Eve to the year 2100, in one zoomable picture.
+Everyone who has ever lived, in one zoomable picture. The first page is live: a [hexagon map](https://davidnmora.github.io/every-human-ever/) of the world's population from 10,000 BCE to 2100, one hexagon per million people.
 
-Status: planning. See [PLAN.md](PLAN.md) for the design and [PROGRESS.md](PROGRESS.md) for where things stand.
+- [PLAN.md](PLAN.md): the design. [PROGRESS.md](PROGRESS.md): where things stand. [data/FORMAT.md](data/FORMAT.md): the exported files.
+- `make dev` runs the site (first `npm install` in `web/`). `make data` rebuilds the data (about a minute; needs Python 3.12).
+- Every push to `main` deploys.
+
+Population: [Our World in Data](https://ourworldindata.org/grapher/population-long-run-with-projections) (CC BY 4.0), from HYDE 3.3, Gapminder and UN World Population Prospects 2024. Projection range: [UN WPP 2024](https://population.un.org/wpp/) (CC BY 3.0 IGO). Outlines: Natural Earth. Inspired by [Howtown](https://www.youtube.com/shorts/S4qkMsPTtsE).
