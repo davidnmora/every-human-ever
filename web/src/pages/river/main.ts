@@ -71,8 +71,8 @@ const focus: { year: number; lane: Lane } = { year: 1, lane: { c: 0, across: 0.5
 /** 0: all of history. 1: one person. */
 let zoom = 0;
 /** 0: equal lengths hold equal births. 1: equal years. */
-let axis = 0;
-let axisGoal = 0;
+let axis = 1;
+let axisGoal = 1;
 let chosen: Id | null = null;
 let dirty = true;
 
@@ -268,7 +268,7 @@ function resize() {
   aim();
   bar.resize();
   $('#card').style.bottom = upright ? `${innerHeight - bottom + 10}px` : '';
-  $('#map').style.bottom = upright ? '' : `${innerHeight - bottom + 12}px`;
+  $('#map').style.bottom = `${innerHeight - bottom + 12}px`;
   dirty = true;
 }
 
@@ -373,8 +373,8 @@ function write(look: Look, reach: number) {
 
   const person = chosen && people.person(chosen);
   const country = person ? countries.of(chosen!.c, person.across, person.born) : -1;
-  map.draw(alive.map((n) => n > 0), country, chosen ? chosen.c : -1);
   const step = layout.steps.reduce((a, b) => (Math.abs(b - year) < Math.abs(a - year) ? b : a));
+  map.draw(layout.steps.indexOf(step), alive.map((n) => n > 0), country, chosen ? chosen.c : -1);
   $('#map span').textContent = upright || year < people.firstEstimate ? 'Hexagon map' : `Hexagon map of ${yearLabel(step)}`;
   $<HTMLAnchorElement>('#map').href = `../#year=${step}`;
 
@@ -403,6 +403,8 @@ function write(look: Look, reach: number) {
   const [from, to] = [Math.max(people.start, yearAt(look.middle - 1.2 * look.length)), Math.min(people.end, yearAt(look.middle + 1.2 * look.length))];
   for (const every of STEPS) {
     if ((to - from) / every > 40) break;
+    // On an even axis a step fits everywhere or nowhere.
+    if (axis === 1 && (every / (to - from)) * (upright ? innerHeight * 0.6 : innerWidth) < gap) break;
     for (let y = Math.ceil(from / every) * every; y <= to; y += every) tick(y, yearLabel(y));
   }
   for (let i = used; i < ticks.length; i++) ticks[i].hidden = true;
@@ -627,20 +629,6 @@ function pick(px: number, py: number): Id | null {
   return best < 0 ? null : { c: batch.cell[2 * best], k: batch.cell[2 * best + 1], i: batch.who[best] };
 }
 
-/** Anyone born up to today, each as likely as the next. From afar they already have a thread of their own. */
-function anyone(): Id {
-  for (;;) {
-    let left = Math.random() * people.bornBy(TODAY);
-    const k = people.periodOf(people.yearOf(left));
-    left = Math.random() * (people.bornBefore[k + 1] - people.bornBefore[k]);
-    let c = 0;
-    while (c < continents.length - 1 && left >= people.births[c][k]) left -= people.births[c++][k];
-    const level = 7;
-    const id = { c, k, i: people.standsFor(c, k, level, Math.floor(left / TEN[level])) };
-    if (people.person(id).born < TODAY) return id;
-  }
-}
-
 const slider = $<HTMLInputElement>('#zoom input');
 slider.addEventListener('input', () => {
   flight = null;
@@ -648,11 +636,6 @@ slider.addEventListener('input', () => {
   zoom = goal;
   describe();
   dirty = true;
-});
-$('#meet').addEventListener('click', () => {
-  choose(anyone());
-  flyTo(chosen!);
-  describe();
 });
 $('#card-zoom').addEventListener('click', () => {
   flyTo(chosen!);

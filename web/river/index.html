@@ -42,7 +42,6 @@
     <footer>
       <ul id="legend" aria-label="People alive by continent"></ul>
       <div id="controls">
-        <button id="meet" type="button">Meet someone at random</button>
         <label id="zoom"><span>Everyone</span><input type="range" min="0" max="1000" value="0" aria-label="Zoom" /><span>One person</span></label>
       </div>
       <div id="options">
@@ -50,8 +49,8 @@
         <div id="axis" class="choice" role="group" aria-label="Length of the river">
           <span>Equal lengths, equal</span>
           <div>
-            <button type="button" value="births" aria-pressed="true">births</button>
-            <button type="button" value="years" aria-pressed="false">years</button>
+            <button type="button" value="years" aria-pressed="true">years</button>
+            <button type="button" value="births" aria-pressed="false">births</button>
           </div>
         </div>
       </div>
@@ -64,7 +63,7 @@
       <p>Everyone who has ever lived is a thread in this river, from birth to death. Time flows from the left (on phones, from the bottom). <b>Cut the river at any year</b> and the size of the cut is the number of people alive then.</p>
       <p>There is not room to draw everyone at once, so from afar <b>one thread stands for millions</b>. Zoom in and each thread splits into ten, then ten again, until one thread is one person. Someone who died very young is a dot.</p>
       <p><b>The people are simulated.</b> We know roughly how many people were born where and when, and how long they lived, but not who they were. Each person here is computed from those numbers, always in the same way, so you can come back to someone. Countries are today’s.</p>
-      <p>Equal lengths of the river hold equal numbers of births, or else nearly all of it would be a hair-thin line. Switch it to “years” to see that.</p>
+      <p>Equal lengths of the river are equal numbers of <b>years</b>. That makes most of it a thin line, because for most of history few people were alive. Switch it to <b>births</b> and equal lengths hold equal numbers of people born instead: crowded centuries take up more room, empty ones less.</p>
       <p>By this count <b id="about-total"></b> people were born up to 2025. The <a href="https://www.prb.org/articles/how-many-people-have-ever-lived-on-earth/">Population Reference Bureau</a> says about 117 billion. We use its birth rates, but our source has fewer people alive 2,000 years ago.</p>
       <p>Early lives were short: about 12 years on average, because so many died as small children. That figure follows from the assumed birth rates and is uncertain.</p>
       <p><b>Before 10,000 BC nobody knows the numbers.</b> That part is a sketch, with 11 billion births; 4 to 26 billion would fit the published guesses. The dates when people reached each continent are debated too.</p>
