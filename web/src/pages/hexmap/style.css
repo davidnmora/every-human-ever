@@ -21,6 +21,9 @@ header {
   position: fixed; top: max(12px, env(safe-area-inset-top)); left: var(--edge); pointer-events: none;
   display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 48px);
 }
+nav { position: fixed; z-index: 1; top: max(12px, env(safe-area-inset-top)); right: var(--edge); display: flex; gap: 18px; white-space: nowrap; }
+nav a { color: inherit; text-underline-offset: 3px; }
+nav b { font-weight: 680; }
 h1 { font-size: 15px; font-weight: 600; }
 #year {
   /* As wide as the widest year, so that the second column stays put. */
@@ -149,7 +152,8 @@ dialog form button { padding: 9px 18px; background: var(--ink); color: var(--gro
   #timeline { height: 92px; }
   #options { margin-left: 0; }
   #about-open, .choice button { padding-block: 8px; }
-  #reset { bottom: auto; top: 16px; }
+  #reset { bottom: auto; top: 44px; }
+  nav { gap: 12px; font-size: 13px; }
   #event { padding: 10px 14px; font-size: 14px; line-height: 1.35; }
   #event h2 { font-size: 18px; }
   #event-tally { display: none; }
@@ -168,7 +172,7 @@ dialog form button { padding: 9px 18px; background: var(--ink); color: var(--gro
   .key .lost { flex: none; }
   #options { margin-top: 0; }
   #about-open, .choice button { padding-block: 2px; }
-  #reset { bottom: auto; top: 10px; }
+  #reset { bottom: auto; top: 40px; }
   /* Beside most of the map instead of over it. */
   #event { left: 10px !important; width: 270px; padding: 10px 14px; font-size: 13px; line-height: 1.35; }
   #event h2 { font-size: 17px; }

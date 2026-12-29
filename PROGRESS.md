@@ -1,8 +1,8 @@
 # Progress
 
-**Next:** David reacts to the steadier map, the falling hexagons and the growing chart. Window 2 is under way: phase 4 is done, phase 5 (river) is next.
+**Next:** David reacts to the river. Then window 3, phase 6 (map tree).
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/river/ (`#year=`, `#zoom=0..1`, `#person=continent.period.number`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -13,6 +13,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28, after phase 3: mass-death events on the timeline (`web/src/model/events.ts`) and a stretched/even time axis.
 - 2026-12-28, David's first feedback: steadier map, falling hexagons (`web/src/render/fallers.ts`), event cards on hover (`web/src/pages/hexmap/card.ts`), a chart that grows with time (the default), and one bar split by continent as the colour key (`continents.ts`).
 - 2026-12-28, phase 4: `pipeline/people.py` exports `people.json` (births and lifespans by continent and period). `web/src/model/`: `people.ts` (person from number, splitting), `hilbert.ts`, `stream.ts` (river cross-section), `marks.ts` (everyone in a box at a zoom level), `countries.ts`.
+- 2026-12-28, phase 5: the river, `web/river/index.html`, `web/src/pages/river/`, `web/src/render/threads.ts`. Both pages link to each other.
 
 ## Decisions
 - One public repo, several pages, deployed to GitHub Pages.
@@ -32,11 +33,19 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Our total is 105 billion born by 2025, not PRB's 117: our source has fewer people in AD 1. Before 10,000 BC the curve is ours, 11 billion births with a range of 4 to 26.
 - A person is continent, period and number; their place comes from a Hilbert curve, so any run of ten is a clump. Every mark is one real (simulated) person standing for the rest, and one of its ten children is the same person. Changing `people.json` or the hashes changes who everyone is.
 - People who changed continent are counted once, where they moved to.
+- River: its cross-section is half an ellipse whose area is the population, one person per square unit; continents lie side by side. Time and width zoom at different rates, or a life would be thousands of times longer than the screen.
+- Zooming: marks are built in a worker around the lane in focus, with positions relative to it, so precision never runs out. A new level starts out lying on its parents and splits apart, so nothing pops. A flight waits if the next level is not ready.
+- Coming closer, the view follows the focused lane and sinks to its depth; what lies above is cut away. Threads get thinner so the figures can be seen. Figures are the people alive in the year in focus, sized by age.
+- "Meet someone at random" picks anyone born up to 2024 with equal chance, so many are infants.
+- No UI framework so far. Reconsider Svelte in phase 8, when four pages share navigation, cards and controls; `model/` and `render/` would not change.
 
 ## Known limits
+- Individual lives do not vary by country within a continent, only by continent and period.
+- Up close, threads and figures can overlap, because places are random rather than seats.
 - The source smooths over the 1918 flu, both world wars and the 1870s famines, so they do not show. Several event sources are Wikipedia; worth replacing before the video.
 - On phones there is not room for every event marker; the arrows in the event card reach them all. The card has arrows only on touch screens; with a mouse on the even axis some events have no marker.
 - Africa has one hexagon, 23% full, in 10,000 BCE: the source gives it 230,000 people.
 - The step to 1600 changes most, because the population of the Americas collapses.
 - Australia and Russia are flattened: large land, few people.
+- River speed was only measured in headless Chrome on the Mac (60 frames a second, also with the processor slowed four times), not on a phone.
 - Phone performance was only tested in an emulated phone with a slowed processor, not on a real one.

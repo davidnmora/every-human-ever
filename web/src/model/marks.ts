@@ -9,16 +9,17 @@ export const POINTS = 4;
 export const LONGEST = 106;
 
 /** A thread through the river that others are measured from: one place within one continent. */
-export type Lane = { c: number; across: number };
+export type Lane = { c: number; across: number; below: number };
 
 export type Region = {
   level: number;
   /** Lives that touch these years, ... */
   from: number;
   to: number;
-  /** ... within this distance of the lane, and of the surface. */
+  /** ... within this distance of the lane: sideways, upwards and downwards. */
   lane: Lane;
   reach: number;
+  above: number;
   depth: number;
 };
 
@@ -30,7 +31,7 @@ export type Batch = {
   region: Region;
   origin: number;
   count: number;
-  /** POINTS numbers per mark: distance from the lane, depth, and people born since `origin`. */
+  /** POINTS numbers per mark: distance from the lane, depth below it, and people born since `origin`. */
   x: Float32Array;
   y: Float32Array;
   t: Float32Array;
@@ -74,7 +75,7 @@ function marksIn(n: number, level: number, box: number[], emit: (mark: number) =
 }
 
 export function buildMarks(people: People, stream: Stream, countries: Countries, region: Region): Batch {
-  const { level, from, to, lane, reach, depth } = region;
+  const { level, from, to, lane, reach, above, depth } = region;
   const middle = (from + to) / 2;
   const found: number[] = [];
   const first = people.periodOf(from - LONGEST);
@@ -85,7 +86,7 @@ export function buildMarks(people: People, stream: Stream, countries: Countries,
       const n = people.births[c][k];
       if (!n) continue;
       // Where the box cuts the continent, over the years in which people of this period are in it.
-      let [low, high, deep] = [1, 0, 0];
+      let [low, high, top, deep] = [1, 0, 1, 0];
       const [y0, y1] = [Math.max(a, from), Math.min(b + LONGEST, to)];
       for (let s = 0; s <= 4; s++) {
         const year = Math.min(people.end, y0 + ((y1 - y0) * s) / 4);
@@ -95,10 +96,14 @@ export function buildMarks(people: People, stream: Stream, countries: Countries,
         low = Math.min(low, slice[0]);
         high = Math.max(high, slice[1]);
         const [left, right] = [stream.depth(year, x - reach), stream.depth(year, x + reach)];
-        deep = Math.max(deep, depth / Math.max(1e-9, Math.min(left, right, stream.depth(year, x))));
+        const here = stream.depth(year, x);
+        // The same distance is a larger share of the depth near the banks, where the river is shallow.
+        const at = lane.below * here;
+        top = Math.min(top, (at - above) / Math.max(1e-9, left, right, here));
+        deep = Math.max(deep, (at + depth) / Math.max(1e-9, Math.min(left, right, here)));
       }
       if (high < low) continue;
-      const box = [(from - LONGEST - a) / (b - a), (to - a) / (b - a), low, high, 0, Math.min(1, deep)];
+      const box = [(from - LONGEST - a) / (b - a), (to - a) / (b - a), low, high, Math.max(0, top), Math.min(1, deep)];
       marksIn(n, level, box, (mark) => found.push(c, k, mark));
     }
   }
@@ -124,8 +129,9 @@ export function buildMarks(people: People, stream: Stream, countries: Countries,
       const year = p.born + (p.age * s) / (POINTS - 1);
       // Past 2100 the river has no shape of its own; it keeps the last one.
       const x = stream.x(year, id.c, p.across);
-      out.x.push(x - stream.x(year, lane.c, lane.across));
-      out.y.push(p.below * stream.depth(year, x));
+      const middle = stream.x(year, lane.c, lane.across);
+      out.x.push(x - middle);
+      out.y.push(p.below * stream.depth(year, x) - lane.below * stream.depth(year, middle));
       out.t.push(people.bornBy(year) - bornAtOrigin);
     }
     return out;

@@ -101,16 +101,16 @@ test('years and births convert both ways', () => {
 });
 
 test('a batch holds everyone in sight, and a smaller one finds the same people', () => {
-  const lane = stream.who(1500, 1000);
-  const wide: Region = { level: 1, from: 1490, to: 1510, lane, reach: 60, depth: 40 };
+  const lane = { ...stream.who(1500, 1000), below: 0.4 };
+  const wide: Region = { level: 1, from: 1490, to: 1510, lane, reach: 60, above: 40, depth: 40 };
   const a = buildMarks(people, stream, countries, wide);
-  const b = buildMarks(people, stream, countries, { ...wide, reach: 30, depth: 20 });
+  const b = buildMarks(people, stream, countries, { ...wide, reach: 30, above: 20, depth: 20 });
   assert.ok(b.count > 20 && a.count > b.count);
   const name = (batch: typeof a, m: number) => `${batch.cell[2 * m]}.${batch.cell[2 * m + 1]}.${batch.who[m]}`;
   const all = new Set(Array.from({ length: a.count }, (_, m) => name(a, m)));
   assert.equal(all.size, a.count);
   for (let m = 0; m < b.count; m++) {
-    const close = [0, 1, 2, 3].every((s) => Math.abs(b.x[4 * m + s]) < 30 && b.y[4 * m + s] < 20);
+    const close = [0, 1, 2, 3].every((s) => Math.abs(b.x[4 * m + s]) < 30 && Math.abs(b.y[4 * m + s]) < 20);
     if (close) assert.ok(all.has(name(b, m)));
   }
   // One person per square unit: count those alive in 1500 within the smaller box.
@@ -119,9 +119,9 @@ test('a batch holds everyone in sight, and a smaller one finds the same people',
     const [born, age] = [a.years[4 * m], a.years[4 * m + 1]];
     if (born > 0 || born + age < 0) continue;
     const at = Math.min(3, Math.round((-born / age) * 3));
-    if (Math.abs(a.x[4 * m + at]) < 30 && a.y[4 * m + at] < 20) alive += TEN[1];
+    if (Math.abs(a.x[4 * m + at]) < 30 && Math.abs(a.y[4 * m + at]) < 20) alive += TEN[1];
   }
-  near(alive, 60 * 20, 0.3);
+  near(alive, 60 * 40, 0.25);
 });
 
 test('people are born in countries that had people', () => {

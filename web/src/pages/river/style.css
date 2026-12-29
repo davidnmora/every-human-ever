@@ -1,0 +1,59 @@
+@import '../hexmap/style.css';
+
+#river { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#river:active { cursor: grabbing; }
+#alive { font-size: clamp(17px, 1.6vw, 22px); font-variant-numeric: tabular-nums; }
+#alive strong { font-weight: 680; }
+
+/* Close by, the river passes behind the words. */
+.near header > div, .near nav { background: rgb(228 233 232 / 0.9); box-shadow: 0 0 0 10px rgb(228 233 232 / 0.9); border-radius: 1px; }
+.near .tick { background: rgb(228 233 232 / 0.9); padding: 1px 7px; border-radius: 3px; }
+.near .tick::before { display: none; }
+.near #map { background: rgb(228 233 232 / 0.9); padding: 8px 8px 6px; border-radius: 6px; }
+
+#ticks { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.tick {
+  position: absolute; left: 0; top: 0; padding-top: 9px; white-space: nowrap; font-size: 14px; color: var(--quiet);
+  font-variant-numeric: tabular-nums; paint-order: stroke fill; -webkit-text-stroke: 4px var(--ground); stroke-linejoin: round;
+}
+.tick::before { content: ''; position: absolute; left: 50%; top: 0; width: 1px; height: 7px; background: var(--quiet); }
+.tick.key { color: var(--ink); font-weight: 680; }
+
+#map { position: fixed; inset: auto var(--edge) 178px auto; width: 210px; height: auto; color: inherit; text-align: center; font-size: 13px; cursor: pointer; }
+#map canvas { display: block; width: 210px; height: 92px; }
+#map span { text-decoration: underline; text-underline-offset: 3px; }
+
+#card {
+  position: fixed; right: var(--edge); top: 74px; width: min(320px, calc(100vw - 20px)); padding: 16px 18px;
+  background: #f6f8f7; border-radius: 6px; box-shadow: 0 6px 28px rgb(20 37 44 / 0.28); font-variant-numeric: tabular-nums;
+}
+#card h2 { padding-right: 26px; font-size: 21px; line-height: 1.15; font-weight: 740; font-stretch: 110%; letter-spacing: -0.015em; text-wrap: balance; }
+#card p { margin-top: 6px; }
+#card #card-note { color: var(--quiet); font-size: 13px; }
+#card-close { position: absolute; top: 6px; right: 8px; width: 36px; height: 36px; font-size: 24px; line-height: 1; }
+#card-zoom { margin-top: 12px; }
+#card-zoom, #meet { padding: 9px 16px; background: var(--ink); color: var(--ground); border-radius: 4px; font-weight: 600; white-space: nowrap; }
+
+#controls { align-items: center; gap: 28px; margin-top: 12px; }
+#zoom { flex: 1; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+#zoom input { flex: 1; min-width: 60px; height: 32px; margin: 0; accent-color: var(--ink); cursor: ew-resize; }
+#options { margin: 8px 0 0; }
+
+#wait { position: fixed; left: 50%; top: 46%; transform: translateX(-50%); font-size: 17px; }
+
+@media (max-width: 760px) {
+  #map { inset: 250px var(--edge) auto auto; width: 108px; font-size: 12px; }
+  #map canvas { width: 108px; height: 56px; }
+  #card { top: auto; left: 10px; right: 10px; width: auto; padding: 12px 14px; }
+  #card h2 { font-size: 18px; }
+  #controls { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+  #meet { padding-block: 11px; }
+  .tick { padding: 0 0 0 10px; font-size: 13px; }
+  .tick::before { left: 0; top: 50%; width: 7px; height: 1px; }
+}
+@media (max-height: 520px) {
+  #map { display: none; }
+  #card { top: 40px; padding: 10px 14px; }
+  #controls { margin-top: 0; }
+  #options { display: none; }
+}
