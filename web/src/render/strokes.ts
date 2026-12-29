@@ -65,7 +65,8 @@ export type Stroke = { a: [number, number, number, number]; b: [number, number, 
 export class Strokes {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
 
-  constructor(onTop = false) {
+  /** Lines are round like a thread, unless they are flat. */
+  constructor(onTop = false, flat = false) {
     const geometry = new THREE.InstancedBufferGeometry();
     // Along the piece (0 or 1), across it, and past its end.
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, -1, 0, 1, -1, 1, -1, 1, 1, 1, 1]), 3));
@@ -119,7 +120,7 @@ export class Strokes {
           float past = vAt.x < 0.0 ? vAt.x : max(0.0, vAt.x - vAt.z);
           float d = length(vec2(past, vAt.y));
           if (d > 1.0) discard;
-          vec3 colour = vColour * (0.86 + 0.2 * sqrt(1.0 - vAt.y * vAt.y) + 0.06 * vAt.y);
+          vec3 colour = vColour${flat ? '' : ' * (0.86 + 0.2 * sqrt(1.0 - vAt.y * vAt.y) + 0.06 * vAt.y)'};
           gl_FragColor = vec4(mix(uGround, colour, uStrength * vSolid), 1.0);
         }
       `,
@@ -149,7 +150,7 @@ export class Strokes {
   }
 }
 
-export type Dot = { at: [number, number, number]; colour: THREE.Color; female: boolean; size: number };
+export type Dot = { at: [number, number, number]; colour: THREE.Color; female: boolean; size: number; /** 0: full colour, 1: gone. */ pale?: number };
 
 /** People, as in any family tree: circles for women, squares for men. */
 export class Dots {
@@ -168,6 +169,8 @@ export class Dots {
         ${place}
         attribute vec4 aAt;     // place, and size
         attribute vec4 aLook;   // colour, 1 for women
+        attribute float aPale;
+        varying float vPale;
         varying vec3 vColour;
         varying vec2 vAt;
         varying float vFemale;
@@ -183,6 +186,7 @@ export class Dots {
           vColour = aLook.rgb;
           vAt = position.xy;
           vFemale = aLook.w;
+          vPale = aPale;
           gl_Position = aAt.y < uUntil ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * view;
         }
       `,
@@ -194,11 +198,12 @@ export class Dots {
         varying vec2 vAt;
         varying float vFemale;
         varying float vRim;
+        varying float vPale;
         void main() {
           float d = vFemale > 0.5 ? length(vAt) : max(abs(vAt.x), abs(vAt.y));
           if (d > 1.0) discard;
           vec3 colour = d > 1.0 - vRim ? uInk : vColour;
-          gl_FragColor = vec4(mix(uGround, colour, uStrength), 1.0);
+          gl_FragColor = vec4(mix(uGround, colour, uStrength * (1.0 - vPale)), 1.0);
         }
       `,
     });
@@ -216,6 +221,7 @@ export class Dots {
     });
     geometry.dispose();
     geometry.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
+    geometry.setAttribute('aPale', new THREE.InstancedBufferAttribute(Float32Array.from(dots, (dot) => dot.pale ?? 0), 1));
     geometry.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 4, true));
     geometry.instanceCount = dots.length;
   }

@@ -35,6 +35,14 @@ export type Shot = {
   ring: number;
   world: number;
   eve: number;
+  /** The made-up village: how far it is shown, how many generations have passed, how far the descendants of the neighbour
+   * are followed (0 to 1), and whether everyone's are. */
+  village: number;
+  rows: number;
+  sons: number;
+  tally: number;
+  /** How far the fathers' thread has come, from today (0) to Adam (1). */
+  adam: number;
   /** The oldest year shown of the family tree, of Priyanka's thread and of everyone's. */
   reach: number;
   tip: number;
@@ -70,6 +78,8 @@ export type Facts = {
   threads: number;
   /** Billions that descend from each of Eve's two daughters; the second is Priyanka's. */
   daughters: [number, number];
+  /** Women in the village, those who are ancestors of everyone in its last row, and its generations. */
+  village: { women: number; ofAll: number; generations: number };
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -98,7 +108,15 @@ const billions = (n: number) => `${n.toFixed(1)} billion`;
 
 export const STRANGER = 8;
 export const CLIMB = 11;
-export const LAST = 12;
+export const EVE = 12;
+export const BESIDE = 13;
+export const MOTHERS = 14;
+export const SONS = 15;
+export const TALLY = 16;
+export const ADAM = 17;
+export const LAST = 17;
+/** Studies differ a lot. This is what the band shows, and the dot stands at the estimate of Karmin 2015. */
+export const ADAM_BORN = { from: -298_000, to: -198_000, dot: -252_000 };
 
 export function script(f: Facts): Step[] {
   const [homeX, homeY] = f.home;
@@ -110,7 +128,7 @@ export function script(f: Facts): Step[] {
   const oblique = Math.min(f.aspect * 0.94, 1.6) / f.world.w;
   const fit = (box: Box, share: number) => share * Math.min(f.aspect / box.w, 1 / box.h);
   const top = f.eveBorn - 9000;
-  const nothing = { family: 0, counts: 0, fold: 0, thread: 0, pair: 0, face: 0, focus: 0, ring: 0, world: 0, eve: 0 };
+  const nothing = { family: 0, counts: 0, fold: 0, thread: 0, pair: 0, face: 0, focus: 0, ring: 0, world: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0 };
   const early = { reach: MAP_YEAR - 100, tip: MAP_YEAR, cursor: MAP_YEAR };
   const close = { ...nothing, ...early, x: homeX, y: homeY, map: oblique, turn: 0, tilt: 0, family: 1 };
   const above = { ...nothing, ...early, bottom: MAP_YEAR + 3000, span: 6000, turn: 0, tilt: 1.35, face: 1, ring: 1 };
@@ -126,6 +144,13 @@ export function script(f: Facts): Step[] {
   const meetingTop = meeting.bottom - meeting.span * 1.2;
   const siblings = [f.family.brothers && several(f.family.brothers, 'brother'), f.family.sisters && several(f.family.sisters, 'sister')].filter(Boolean).join(' and ');
   const who = f.folded?.female ? 'woman' : 'man';
+
+  const besideEve = {
+    ...close, family: 0, eve: 1, x: f.evePlace[0], y: f.evePlace[1],
+    bottom: f.eveBorn + 92, span: 160, tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
+  };
+  const village = { ...besideEve, eve: 0, village: 1 };
+  const { women, ofAll, generations } = f.village;
 
   return [
     {
@@ -178,16 +203,39 @@ export function script(f: Facts): Step[] {
       text: '<b>One thread is left</b>, and it ends in a single dot: <b>one woman</b>.',
     },
     {
-      shot: {
-        ...close, family: 0, eve: 1, x: f.evePlace[0], y: f.evePlace[1],
-        bottom: f.eveBorn + 92, span: 160, tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
-      },
+      shot: besideEve,
       seconds: 5,
       text: `This is <b>Eve</b>. Everyone alive descends from two of her daughters: ${billions(f.daughters[0])} people from one, ${billions(f.daughters[1])} from the other, <b>including Priyanka</b>.`,
-      note: 'She was not the first woman, nor the only one alive. Others have descendants today too, just not all of us through mothers alone.',
+      note: 'She was not the first woman, nor the only one alive.',
+    },
+    {
+      shot: village, seconds: 3,
+      text: `Other women lived <b>at the same time as Eve</b>, and they had children, too. What became of <b>their descendants</b>?`,
+      note: `To find out, here is a small made-up village: Eve and ${inWords(women - 1)} other women.`,
+    },
+    {
+      shot: { ...village, rows: generations }, seconds: 14,
+      text: `After ${inWords(generations)} generations, <b>only Eve’s thread is left</b>. She was not special. It was <b>chance</b>, and in the end it always comes down to one.`,
+    },
+    {
+      shot: { ...village, rows: generations, sons: 1 }, seconds: 9,
+      text: `But a thread shows only mothers and daughters. This <b>neighbour had only sons</b>, so her thread ended at once. Follow <b>her sons, and all their children</b>: in the end, <b>everyone</b> in the village descends from her, too.`,
+    },
+    {
+      shot: { ...village, rows: generations, sons: 1, tally: 1 }, seconds: 3,
+      text: `So the others did not die out. <b>${inWords(ofAll)[0].toUpperCase()}${inWords(ofAll).slice(1)} of the ${inWords(women)} women</b> are ancestors of <b>everyone</b> in the last row. The other ${inWords(women - ofAll)} are ancestors of <b>no one</b>. Eve is just the one we reach through <b>mothers alone</b>.`,
+      note: 'Real populations are thought to work the same way, over a much longer time.',
+    },
+    {
+      shot: { ...aside, ...upTo(ADAM_BORN.from - 22_000), world: 0.4, cursor: f.eveBorn, tip: f.eveBorn, rows: generations, sons: 1, tally: 1, adam: 1 }, seconds: 8,
+      text: `And through <b>fathers alone</b>? That thread leads to one man, <b>Y‑chromosomal Adam</b>. He probably lived <b>200,000 to 300,000 years ago</b>, long before Eve, so they were <b>not a couple</b>. He lived in Africa, but <b>nobody knows where</b>.`,
+      note: 'The dashed line is a sketch. Adam was not the first man, nor the only one, and estimates of his date vary widely.',
     },
   ];
 }
+
+/** What to say while the village's threads end. */
+export const ENDING = 'Let’s follow <b>only mothers and daughters</b> again, this time <b>forward</b>. A woman’s thread ends when she has <b>no daughters</b>, even if she has sons.';
 
 /** What to say on the way up. */
 export function onTheWay(year: number): string {

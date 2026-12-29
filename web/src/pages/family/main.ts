@@ -9,11 +9,16 @@ import { parseLines, type LinesHead } from '../../model/lines.ts';
 import { People, same, type Id, type PeopleFile } from '../../model/people.ts';
 import { MAP_YEAR } from '../../model/places.ts';
 import { buildSteps } from '../../model/steps.ts';
+import { build, cast, COUPLES, GENERATIONS } from '../../model/village.ts';
 import { HexField } from '../../render/hexes.ts';
 import { continentColour, GROUND, INK } from '../../render/palette.ts';
 import { Dots, Strokes, type Dot, type Frame, type Stroke } from '../../render/strokes.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
-import { blend, CLIMB as CLIMBING, LAST, onTheWay, PRIYANKA, REZA, script, STRANGER, type Facts, type Shot, type Step } from './story.ts';
+import {
+  ADAM, ADAM_BORN, BESIDE, blend, CLIMB as CLIMBING, ENDING, LAST, MOTHERS, onTheWay, PRIYANKA, REZA, script, SONS, STRANGER, TALLY,
+  type Facts, type Shot, type Step,
+} from './story.ts';
+import { VillagePicture } from './village.ts';
 import type { Answer, Question, Row, Someone, Start } from './family.worker.ts';
 
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -150,7 +155,15 @@ crowd.renderOrder = -1;
 const eveLinks = new Strokes(true);
 const eveDots = new Dots();
 eveDots.mesh.renderOrder = 7;
+const village = build();
+const roles = cast(village)!;
+const picture = new VillagePicture(village, roles, continentColour(lines.eve.c));
+const adamBand = new Strokes(true, true);
+const adamLine = new Strokes(true);
+const adamDots = new Dots();
+adamDots.mesh.renderOrder = 8;
 scene.add(
+  picture.strokes.mesh, picture.dots.mesh, adamBand.mesh, adamLine.mesh, adamDots.mesh,
   crowd, face, world.mesh, links.mesh, outline.mesh, repeats.mesh, own.mesh, theirs.mesh, dots.mesh, marks.mesh, eveLinks.mesh, eveDots.mesh,
 );
 
@@ -606,6 +619,8 @@ function draw() {
   ring.frame(frame(story ? shot.ring : 0, 0, 1.8));
   secondRing.frame(frame(story ? shot.pair : 0, 0, 1.8));
   drawEve(frame);
+  picture.draw(story ? shot : null, room.width / room.height, room.height, heightOf(eve.born), pixel);
+  drawAdam(frame);
 
   const special: Dot[] = [];
   if (line && family) {
@@ -649,16 +664,61 @@ function draw() {
 function evePlace(): [number, number] {
   return family?.line.length ? onRoute(family.line, family.places, eve.born) : [mapBox.x, mapBox.y];
 }
+/** Somewhere in Africa: the middle of it, because nobody knows. */
+const ADAM_PLACE = middles[lines.eve.c];
+/** The thread of fathers is only a sketch: it stays in Asia until people left Africa. */
+const fatherAt = (year: number): [number, number] => {
+  const [home, t] = [family!.places[0], smooth(-25_000, -75_000, year)];
+  return [lerp(home[0], ADAM_PLACE[0], t), lerp(home[1], ADAM_PLACE[1], t)];
+};
+{
+  // Darkest in the middle, because the date is a range without sharp ends.
+  const strokes: Stroke[] = [];
+  const pieces = 60;
+  for (let i = 0; i < pieces; i++) {
+    const [a, b] = [i / pieces, (i + 1) / pieces];
+    const year = (t: number) => lerp(ADAM_BORN.to, ADAM_BORN.from, t);
+    const pale = 1 - 0.24 * smooth(0, 0.35, Math.min(a, 1 - a));
+    const at = (t: number): [number, number, number, number] => [ADAM_PLACE[0], year(t), -ADAM_PLACE[1], 1];
+    strokes.push({ a: at(a), b: at(b), colour: INK.clone().lerp(GROUND, pale) });
+  }
+  adamBand.set(strokes);
+}
+function drawAdam(frame: (strength: number, width: number, least: number, more?: Partial<Frame>) => Frame) {
+  const strength = story && family ? shot.adam : 0;
+  if (strength > 0.004) {
+    const until = lerp(MAP_YEAR, ADAM_BORN.dot, smooth(0.35, 1, strength));
+    const strokes: Stroke[] = [];
+    const dash = 5200 * Math.max(1, 760 / room.height);
+    for (let year = MAP_YEAR; year > until; year -= dash) {
+      const [a, b] = [year, Math.max(until, year - dash * 0.55)];
+      const [from, to] = [fatherAt(a), fatherAt(b)];
+      strokes.push({ a: [from[0], a, -from[1], 1], b: [to[0], b, -to[1], 1], colour: INK });
+    }
+    adamLine.set(strokes);
+    const [ex, ey] = evePlace();
+    const colour = continentColour(lines.eve.c);
+    adamDots.set([
+      { at: [ex, eve.born, -ey], colour, female: true, size: 1 },
+      { at: [ADAM_PLACE[0], ADAM_BORN.dot, -ADAM_PLACE[1]], colour, female: false, size: 1.2, pale: 1 - smooth(0.94, 1, strength) },
+    ]);
+  }
+  const late = smooth(0.8, 1, strength);
+  adamBand.frame(frame(late, 13 / room.height, 0));
+  adamLine.frame(frame(smooth(0.3, 0.45, strength), 1.6 / room.height, 1.5));
+  adamDots.frame(frame(smooth(0.2, 0.5, strength), 8 / room.height, 6));
+}
 /** Eve as we first saw Priyanka: a person with a family. */
 const EVE_SIDE = 0.62;
 function drawEve(frame: (strength: number, width: number, least: number, more?: Partial<Frame>) => Frame) {
-  const strength = story ? shot.eve * (1 - smooth(Math.log(300), Math.log(4000), Math.log(pose.span))) : 0;
+  const strength = story ? shot.eve * (1 - smooth(Math.log(300), Math.log(4000), Math.log(pose.span))) * (1 - smooth(0, 0.6, shot.village)) : 0;
   if (eveFamily && strength > 0.004) {
     const colour = tint(lines.eve.c, 0.2);
     const strokes: Stroke[] = [];
     const line = (x0: number, y0: number, x1: number, y1: number, width: number, c = colour) =>
       strokes.push({ a: [x0, y0, 0, width], b: [x1, y1, 0, width], colour: c });
-    const list: Dot[] = [{ at: [0, eve.born, 0], colour: continentColour(lines.eve.c), female: true, size: 26 }];
+    // In the village she is drawn there, on her way to her place among the others.
+    const list: Dot[] = shot.village > 0 ? [] : [{ at: [0, eve.born, 0], colour: continentColour(lines.eve.c), female: true, size: 26 }];
     const { mother, daughters } = eveFamily;
     if (mother) {
       line(0, eve.born, 0, mother.born, 1.2);
@@ -1289,6 +1349,7 @@ function writeSteps(): Step[] {
     strangerBorn: people.person(REZA).born,
     folded: folded && { places: folded.places, female: folded.who.female }, crossing: { back: cross.back, needed: 2 ** cross.back, alive: people.worldIn(cross.year) },
     threads: lines.count, daughters: [leadsTo[0] / 1000, leadsTo[1] / 1000],
+    village: { women: COUPLES, ofAll: roles.ofAll.filter(Boolean).length, generations: GENERATIONS },
   };
   return script(facts);
 }
@@ -1308,7 +1369,7 @@ function currentShot(): Shot {
   const goal = theSteps()[at].shot;
   if (t >= 1 || !from) return goal;
   // The climb keeps a steady pace.
-  const eased = at === CLIMBING && !backwards ? lerp(t, t * t * (3 - 2 * t), 0.5) : t * t * t * (t * (6 * t - 15) + 10);
+  const eased = (at === CLIMBING || at === MOTHERS || at === SONS) && !backwards ? lerp(t, t * t * (3 - 2 * t), 0.5) : t * t * t * (t * (6 * t - 15) + 10);
   return blend(from, goal, eased);
 }
 
@@ -1382,10 +1443,11 @@ function writeStory() {
   const step = theSteps()[at];
   const climbing = at === CLIMBING && !backwards;
   const year = clamp(pose.cursor, eve.born, MAP_YEAR);
-  const text = climbing && t < 0.97 ? onTheWay(year) : step.text;
+  const ending = at === MOTHERS && !backwards && t < 0.97;
+  const text = climbing && t < 0.97 ? onTheWay(year) : ending ? ENDING : step.text;
   const left = threadsLeft(year);
-  const note = at === CLIMBING ? `<strong>${yearLabel(roundly(year))}</strong><br><strong>${count(left)}</strong> ${left === 1 ? 'thread' : 'threads'} left` : (step.note ?? '');
-  const html = `<p>${text}</p>${note ? `<p class="${at === CLIMBING ? 'left' : 'note'}">${note}</p>` : ''}`;
+  const note = at === CLIMBING ? `<strong>${yearLabel(roundly(year))}</strong><br><strong>${count(left)}</strong> ${left === 1 ? 'thread' : 'threads'} left` : at === MOTHERS ? `<strong>${picture.left(shot.rows)}</strong> of ${COUPLES} threads left` : (step.note ?? '');
+  const html = `<p>${text}</p>${note ? `<p class="${at === CLIMBING || at === MOTHERS ? 'left' : 'note'}">${note}</p>` : ''}`;
   if (html !== said) $('#tale').innerHTML = said = html;
   beads.forEach((bead, i) => bead.setAttribute('aria-current', String(i === at)));
   $<HTMLButtonElement>('#back').disabled = at === 0;
@@ -1464,10 +1526,32 @@ function writeStory() {
       name(dx + (i ? 86 : -86), foot, `to ${(leadsTo[i] / 1000).toFixed(1)} billion people`, i ? 'Priyanka is one of them' : '', '', true);
     });
   }
+  if (shot.village > 0.8 && at >= BESIDE && at <= TALLY) {
+    const spot = (founder: number) => {
+      const { x, y } = picture.founder(founder);
+      return toScreen(x, y, 0);
+    };
+    const over = (founder: number, title: string, below = '', kind = 'main', aside = 0) => {
+      const [px, py] = spot(founder);
+      name(px + aside, py - (title && below ? 52 : 36), title, below, kind, true);
+    };
+    const wide = room.width > 800;
+    if (at === TALLY && t > 0.6 && wide) roles.ofAll.forEach((all, f) => over(f, f === roles.eve ? 'Eve' : '', all ? 'everyone' : 'no one', f === roles.eve ? 'main' : ''));
+    else over(roles.eve, 'Eve');
+    if (at === SONS && t > 0.1) over(roles.neighbour, 'Neighbour', '', 'main', wide ? 0 : 28);
+  }
+  if (at === ADAM && t > 0.8) {
+    const [ex, ey] = mapSpot(evePlace(), eve.born);
+    name(ex + 74, ey - 17, 'Eve', about(eve.born), 'main', true);
+    if (t > 0.97) {
+      const [ax, ay] = mapSpot(ADAM_PLACE, ADAM_BORN.dot);
+      name(ax + 98, ay - 17, 'Adam', innerWidth > 760 ? 'somewhere in Africa' : 'in Africa', 'main', true);
+    }
+  }
   names.done();
   // Seen from above there is no time axis; in the last picture everything happens within a lifetime.
   // On phones the numbers of ancestors need its place.
-  rule(shot.tilt < 0.8 && shot.eve < 0.05 && !(innerWidth <= 760 && shot.counts > 0.5));
+  rule(shot.tilt < 0.8 && shot.eve < 0.05 && shot.village < 0.05 && !(innerWidth <= 760 && shot.counts > 0.5));
 }
 
 function resize() {
