@@ -54,7 +54,8 @@ under 100,000 people is left out. The filled hexagons add up to the world within
 
 Every map is held to the layout of 1970, so continents keep their places, and a country moves from step to step as one
 block that changes at its edges. A hexagon that would have to cross its country gets a new slot instead, so a slot that
-ends is not always a loss of people: compare the counts of the country.
+ends is not always a loss of people: compare the counts of the country. The site joins such ends to their neighbours
+(`web/src/model/moves.ts`).
 
 Small maps are spread out, so that seas stay open. Australia, New Zealand, Madagascar, Japan and Britain never touch
 another country, except Britain and Ireland.

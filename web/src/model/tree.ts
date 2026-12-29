@@ -1,6 +1,6 @@
 import { fullness, isPooled, type Layout, type Population } from './data.ts';
 import { cellKey, hexX, hexY } from './hexgrid.ts';
-import { blockMoves } from './moves.ts';
+import { moves, type Hex } from './moves.ts';
 import type { People } from './people.ts';
 
 /**
@@ -37,6 +37,8 @@ const ROUTES: Record<string, { from: string; year: number; takes: number; via?: 
 };
 /** Length of a piece before the first map, in years. */
 const FINE = 500;
+/** How wide a branch is where it leaves another column, against the thinner of the two. */
+const BRANCH = 0.5;
 /** Someone is there, but too few to count. */
 const FEW = 0.02;
 const AROUND = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]] as const;
@@ -83,33 +85,20 @@ export function buildTree(population: Population, layout: Layout, people: People
   };
 
   for (let k = 0; k + 1 < layout.steps.length; k++) {
-    const [a, b] = [layout.at[k], layout.at[k + 1]];
     const [from, to] = [layout.steps[k], layout.steps[k + 1]];
-    const blocks = blockMoves(layout, k, k + 1);
-    const grow = layout.scales[k + 1] / layout.scales[k];
-    const spot = (at: typeof a, h: number): Spot => ({
-      x: hexX(at.q[h], at.r[h]),
-      y: hexY(at.r[h]),
-      size: Math.sqrt(fullness(at.fill[h])),
-    });
-    for (let i = 0, j = 0; i < a.slot.length || j < b.slot.length; ) {
-      const sa = i < a.slot.length ? a.slot[i] : Infinity;
-      const sb = j < b.slot.length ? b.slot[j] : Infinity;
-      const country = layout.slotCountry[Math.min(sa, sb)];
-      const block = blocks.get(country);
-      const [lower, upper] = [sa <= sb ? i++ : -1, sb <= sa ? j++ : -1];
-      const [openA, openB] = [lower < 0 ? null : open(k, lower), upper < 0 ? null : open(k + 1, upper)];
+    const spot = ({ x, y, fill }: Hex): Spot => ({ x, y, size: Math.sqrt(fullness(fill)) });
+    for (const move of moves(layout, population, k, k + 1)) {
+      const [openA, openB] = [move.a && open(k, move.a.h), move.b && open(k + 1, move.b.h)];
       // Columns in the middle of a continent cannot be seen.
-      if (lower >= 0 && upper >= 0 && !openA && !openB) continue;
-      const pooled = isPooled(upper < 0 ? a.fill[lower] : b.fill[upper]);
-      const of = pooled ? -1 - population.countries[country].continent : country;
+      if (move.a && move.b && !openA && !openB) continue;
+      const { country, continent, fill } = (move.b ?? move.a)!;
       const [x, y] = [(openA?.[0] ?? 0) + (openB?.[0] ?? 0), (openA?.[1] ?? 0) + (openB?.[1] ?? 0)];
       const far = Math.hypot(x, y) || 1;
-      // A hexagon that comes or goes tapers to a point, which moves with its country.
-      let [low, high] = [lower < 0 ? null : spot(a, lower), upper < 0 ? null : spot(b, upper)];
-      high ??= block ? { x: low!.x + block[0], y: low!.y + block[1], size: 0 } : { x: low!.x * grow, y: low!.y * grow, size: 0 };
-      low ??= block ? { x: high.x - block[0], y: high.y - block[1], size: 0 } : { x: high.x / grow, y: high.y / grow, size: 0 };
-      add(low, high, from, to, x / far, y / far, of);
+      const [low, high] = [spot(move.from), spot(move.to)];
+      const thin = BRANCH * Math.min(low.size, high.size);
+      if (!move.a) low.size = thin;
+      if (!move.b) high.size = thin;
+      add(low, high, from, to, x / far, y / far, isPooled(fill) ? -1 - continent : country);
     }
   }
   return {

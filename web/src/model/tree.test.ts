@@ -67,9 +67,49 @@ test('columns join up from one piece to the next', () => {
   const tops = new Map<string, number>();
   const key = (year: number, x: number, y: number) => `${year} ${x.toFixed(2)} ${y.toFixed(2)}`;
   for (const i of pieces) tops.set(key(tree.years[2 * i + 1], tree.place[4 * i + 2], tree.place[4 * i + 3]), tree.size[2 * i + 1]);
+  // Branches leave a column thinner than it is, so the widest piece at a place is the one that goes on.
+  const widest = new Map<string, number>();
+  for (const i of pieces) {
+    const at = key(tree.years[2 * i], tree.place[4 * i], tree.place[4 * i + 1]);
+    widest.set(at, Math.max(widest.get(at) ?? 0, tree.size[2 * i]));
+  }
   for (const i of pieces) {
     if (tree.years[2 * i] > layout.steps[0] || tree.years[2 * i] === people.start) continue;
-    const below = tops.get(key(tree.years[2 * i], tree.place[4 * i], tree.place[4 * i + 1]));
-    if (below !== undefined) assert.ok(Math.abs(below - tree.size[2 * i]) < 0.02);
+    const at = key(tree.years[2 * i], tree.place[4 * i], tree.place[4 * i + 1]);
+    const below = tops.get(at);
+    if (below !== undefined) assert.ok(Math.abs(below - widest.get(at)!) < 0.02);
+  }
+});
+
+test('no column starts or ends in mid-air', () => {
+  let loose = 0;
+  // Hexagons in the middle of a continent have no column, so the maps themselves say what is there.
+  for (let k = 0; k < layout.steps.length; k++) {
+    const { slot, q, r } = layout.at[k];
+    const map = new Map([...slot].map((s, h) => [cellKey(q[h], r[h]), population.countries[layout.slotCountry[s]].continent]));
+    for (const i of pieces) {
+      for (const end of [0, 1]) {
+        if (tree.years[2 * i + end] !== layout.steps[k]) continue;
+        const who = tree.who[i];
+        // The one hexagon whose neighbours are across the date line.
+        if (layout.steps[k] === 1980 && end === 0 && !tree.size[2 * i]) {
+          loose++;
+          continue;
+        }
+        const continent = who < 0 ? -1 - who : population.countries[who].continent;
+        const cell = nearestHex(tree.place[4 * i + 2 * end], tree.place[4 * i + 2 * end + 1]);
+        assert.equal(map.get(cellKey(...cell)), continent, `${layout.steps[k]}: a loose end`);
+        assert.ok(tree.size[2 * i + end] > 0, `${layout.steps[k]}: a column that tapers to nothing`);
+      }
+    }
+  }
+  assert.equal(loose, 1);
+});
+
+test('Africa is one unbroken column while it has one hexagon', () => {
+  const africa = population.continents.indexOf('Africa');
+  for (const from of [-10000, -9000, -8000]) {
+    const own = pieces.filter((i) => tree.years[2 * i] === from && tree.who[i] === -1 - africa);
+    assert.equal(own.length, 1, `${from}`);
   }
 });

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { isPooled, type Layout, type Population } from '../model/data.ts';
-import { hexX, hexY, SQRT3 } from '../model/hexgrid.ts';
-import { blockMoves } from '../model/moves.ts';
+import { SQRT3 } from '../model/hexgrid.ts';
+import { moves } from '../model/moves.ts';
 import type { Step } from '../model/steps.ts';
 import { continentColour, countryColour, GROUND, INK } from './palette.ts';
 
@@ -117,8 +117,10 @@ export class HexField {
   leaving: Leaving[] = [];
   private readonly layout: Layout;
   private readonly steps: Step[];
+  private readonly population: Population;
 
   constructor(layout: Layout, steps: Step[], population: Population) {
+    this.population = population;
     this.layout = layout;
     this.steps = steps;
     this.colours = population.countries.map((c, i) => countryColour(c.continent, layout.shades[i]));
@@ -177,11 +179,8 @@ export class HexField {
     return fresh;
   }
 
-  /**
-   * How each country moves between two steps, as the shift that most of its hexagons share, and how many hexagons it
-   * loses to a fall in its population. Hexagons that merely change place are not losses.
-   */
-  private changes(k: number, next: number) {
+  /** How many hexagons each country loses to a fall in its population. Those that merely change place are not losses. */
+  private losses(k: number, next: number) {
     const [a, b] = [this.layout.at[k], this.layout.at[next]];
     const net = new Map<number, number>();
     const tally = (step: Layout['at'][number], sign: number) =>
@@ -191,18 +190,14 @@ export class HexField {
       });
     tally(a, 1);
     tally(b, -1);
-    const blocks = blockMoves(this.layout, k, next);
     const falls = (c: number) =>
       (this.falling === 'all' || (this.falling !== 'none' && this.falling.has(c))) && this.steps[next].pop[c] < this.steps[k].pop[c];
-    const losses = new Map([...net].filter(([c, n]) => n > 0 && falls(c)));
-    return { blocks, losses };
+    return new Map([...net].filter(([c, n]) => n > 0 && falls(c)));
   }
 
   private fill(k: number) {
     this.pair = k;
     const next = Math.min(k + 1, this.steps.length - 1);
-    const a = this.layout.at[k];
-    const b = this.layout.at[next];
     const topA = this.steps[k].top.map((t) => t.country);
     const topB = this.steps[next].top.map((t) => t.country);
     // Lowest rank first, so the largest country's outline ends up uppermost.
@@ -212,39 +207,20 @@ export class HexField {
     const rest: Hex[] = [];
     const groups = new Map<number, Hex[]>(top.map((c) => [c, []]));
     const add = (h: Hex) => (groups.get(h[0]) ?? rest).push(h);
-    const { blocks, losses } = this.changes(k, next);
-    // Hexagons without a counterpart move with their country, or with the whole map if none of it stays.
-    const grow = this.layout.scales[next] / this.layout.scales[k];
+    const losses = this.losses(k, next);
     this.leaving = [];
-    for (let i = 0, j = 0; i < a.slot.length || j < b.slot.length; ) {
-      const sa = i < a.slot.length ? a.slot[i] : Infinity;
-      const sb = j < b.slot.length ? b.slot[j] : Infinity;
-      const country = this.layout.slotCountry[Math.min(sa, sb)];
-      if (sa === sb) {
-        const [ax, ay, bx, by] = [hexX(a.q[i], a.r[i]), hexY(a.r[i]), hexX(b.q[j], b.r[j]), hexY(b.r[j])];
-        const [dx, dy] = blocks.get(country)!;
-        add([country, ax, ay, bx, by, 1, 1, a.fill[i], b.fill[j], Math.min(1, Math.hypot(bx - ax - dx, by - ay - dy) / SQRT3)]);
-        i++;
-        j++;
-      } else if (sa < sb) {
-        const [x, y] = [hexX(a.q[i], a.r[i]), hexY(a.r[i])];
-        const block = blocks.get(country);
-        const [bx, by] = block ? [x + block[0], y + block[1]] : [x * grow, y * grow];
-        const left = losses.get(country) ?? 0;
-        const falls = left > 0 && !isPooled(a.fill[i]);
-        if (falls) {
-          losses.set(country, left - 1);
-          this.leaving.push({ step: k, ax: x, ay: y, bx, by, colour: this.colours[country] });
-        }
-        add([country, x, y, bx, by, 1, falls ? -1 : 0, a.fill[i], a.fill[i], 0]);
-        i++;
-      } else {
-        const [x, y] = [hexX(b.q[j], b.r[j]), hexY(b.r[j])];
-        const block = blocks.get(country);
-        const [ax, ay] = block ? [x - block[0], y - block[1]] : [x / grow, y / grow];
-        add([country, ax, ay, x, y, 0, 1, b.fill[j], b.fill[j], 0]);
-        j++;
+    for (const { a, b, from, to, block } of moves(this.layout, this.population, k, next)) {
+      const { country, fill } = (b ?? a)!;
+      const left = losses.get(country) ?? 0;
+      const falls = !b && left > 0 && !isPooled(fill);
+      if (falls) {
+        losses.set(country, left - 1);
+        // It rides along with its country until it lets go.
+        const [dx, dy] = block ?? [to.x - from.x, to.y - from.y];
+        this.leaving.push({ step: k, ax: from.x, ay: from.y, bx: from.x + dx, by: from.y + dy, colour: this.colours[country] });
       }
+      const stray = a && b && block ? Math.min(1, Math.hypot(to.x - from.x - block[0], to.y - from.y - block[1]) / SQRT3) : 0;
+      add([country, from.x, from.y, to.x, to.y, Number(!!a), b ? 1 : falls ? -1 : 0, (a ?? b)!.fill, fill, stray]);
     }
 
     let n = 0;
