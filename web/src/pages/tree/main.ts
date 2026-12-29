@@ -232,6 +232,8 @@ function write(level: number) {
     button.setAttribute('aria-pressed', String((button.value === 'above') === above));
   }
 
+  /** Room already used by words. */
+  const taken: { x: number; y: number; w: number; h: number }[] = [];
   // The ruler stands to the left of the tree, whichever way that is turned. From above there is no height to measure.
   const upright = tilt < 1.15;
   ruler.hidden = !upright;
@@ -247,6 +249,7 @@ function write(level: number) {
       const [px, py] = at3(y);
       if (placed.some((other) => Math.abs(other - py) < 22)) return;
       placed.push(py);
+      if (key) taken.push({ x: px - 40, y: py, w: 80, h: 18 });
       const node = ticks.next();
       node.className = key ? 'tick key' : 'tick';
       node.textContent = text;
@@ -261,7 +264,6 @@ function write(level: number) {
   ticks.done();
 
   // Names: the largest countries on the cut face, or the continents before there are countries, then the branches.
-  const taken: { x: number; y: number; w: number; h: number }[] = [];
   const name = (x: number, y: number, title: string, more: string, below = 0) => {
     const w = Math.max(title.length, more.length) * 7.6 + 8;
     const h = more ? 34 : 18;
