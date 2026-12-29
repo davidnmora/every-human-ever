@@ -71,9 +71,9 @@ The story must make these clear, each when it first matters, in words and pictur
 
 ## Phases
 
-Commit after each, update `PROGRESS.md`, and stop for a `/clear` where it helps.
+David, 2026-12-29: carry out the whole plan without stopping for approval. Commit after each phase and update `PROGRESS.md`, so that a fresh context can go on from there.
 
-1. Targets, with sources. **Show David the table and the proposed approach before going on.**
+1. Targets, with sources. (No longer waits for David's approval.)
 2. The new model of descent, with the comparison script. Repeat until it fits.
 3. Rebuild the data and check all three pages.
 4. The explanation of maternal lines, the new second person, and the steps on the Americas.
