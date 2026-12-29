@@ -105,6 +105,13 @@ export function blend(a: Shot, b: Shot, t: number): Shot {
   if (t >= 1) return b;
   const mix = {} as Shot;
   for (const key of Object.keys(a) as (keyof Shot)[]) mix[key] = lerp(a[key], b[key], t);
+  // The land gives way to hexagons before they set off, and comes back once they have arrived.
+  if (a.earth !== b.earth && a.land !== b.land) {
+    const part = (from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)));
+    const [land, earth] = a.earth > b.earth ? [part(0, 0.4), part(0.2, 1)] : [part(0.6, 1), part(0, 0.8)];
+    mix.land = lerp(a.land, b.land, land);
+    mix.earth = lerp(a.earth, b.earth, earth);
+  }
   mix.span = a.span * (b.span / a.span) ** t;
   mix.map = a.map * (b.map / a.map) ** t;
   const along = (from: number, to: number, at: number) => (Math.abs(to / from - 1) < 1e-3 ? t : (at - from) / (to - from));
@@ -124,11 +131,11 @@ const percent = (share: number) => `${Math.round(share * 100)}%`;
 const billions = (n: number) => `${n.toFixed(1)} billion`;
 
 const ORDER = [
-  'priyanka', 'india', 'land', 'tiles', 'sized', 'hexagon', 'grandmother', 'parents', 'doubling', 'folding', 'thread', 'stranger', 'meeting',
+  'priyanka', 'india', 'land', 'sized', 'hexagon', 'grandmother', 'parents', 'doubling', 'folding', 'thread', 'stranger', 'meeting',
   'everyone', 'crossings', 'apart', 'bridge', 'africa', 'climb', 'eve', 'beside', 'mothers', 'sons', 'tally', 'adam', 'couple',
 ] as const;
 const at = (name: (typeof ORDER)[number]) => ORDER.indexOf(name);
-export const [LAND, TILES, SIZED, HEXAGON, GRANDMOTHER] = [at('land'), at('tiles'), at('sized'), at('hexagon'), at('grandmother')];
+export const [LAND, SIZED, HEXAGON, GRANDMOTHER] = [at('land'), at('sized'), at('hexagon'), at('grandmother')];
 export const [PARENTS, DOUBLING, STRANGER, CROSSINGS, BRIDGE] = [at('parents'), at('doubling'), at('stranger'), at('crossings'), at('bridge')];
 export const [CLIMB, EVE, BESIDE, MOTHERS, SONS, TALLY] = [at('climb'), at('eve'), at('beside'), at('mothers'), at('sons'), at('tally')];
 export const [ADAM, COUPLE, LAST] = [at('adam'), at('couple'), ORDER.length - 1];
@@ -186,13 +193,9 @@ export function script(f: Facts): Step[] {
       shot: { ...real, x: f.real.world.x, y: f.real.world.y, map: fit(f.real.world, 0.92), focus: 0.75 }, seconds: 3, about: 'India',
       text: `On a regular map, it’s hard to see how much of the world that is. India has only <b>${percent(f.shares.land)} of the land</b>, but <b>${percent(f.shares.people)} of all people</b>. What if we sized countries by <b>population</b> instead?`,
     },
-    tiles: {
-      shot: { ...real, land: 0, x: f.real.world.x, y: f.real.world.y, map: fit(f.real.world, 0.92) }, seconds: 2.6,
-      text: `To keep it simple, let’s turn <b>every million people</b> into <b>one hexagon</b>. India’s ${count(f.hexagons.india)} are packed tightly. Canada’s ${count(f.hexagons.canada)} have to stretch to cover the country.`,
-    },
     sized: {
-      shot: { ...above, ring: 0, x: f.world.x, y: f.world.y, map: fit(f.world, 0.95) }, seconds: 4,
-      text: `Now make every hexagon <b>the same size</b>. Crowded countries swell, and empty ones shrink. This is everyone alive today: <b>${billions(f.humans / 1e9)} people</b>.`,
+      shot: { ...above, ring: 0, x: f.world.x, y: f.world.y, map: fit(f.world, 0.95) }, seconds: 5,
+      text: `To keep it simple, here is <b>one hexagon for every million people</b>. Crowded countries swell, and empty ones shrink. India gets ${count(f.hexagons.india)} hexagons, and Canada only ${count(f.hexagons.canada)}. The whole map is everyone alive today: <b>${billions(f.humans / 1e9)} people</b>.`,
     },
     hexagon: {
       shot: { ...above, x: f.india.x, y: f.india.y, map: fit(f.india, 0.6) }, seconds: 3,

@@ -18,7 +18,7 @@ import { Dots, Strokes, type Dot, type Frame, type Stroke } from '../../render/s
 import { ContinentBar } from '../hexmap/continents.ts';
 import {
   ADAM, ADAM_BORN, BESIDE, blend, BRIDGE, CLIMB as CLIMBING, COUPLE, CROSSINGS, DOUBLING, ENDING, GRANDMOTHER, HEXAGON, LAND, LAST, MOTHERS, onTheWay,
-  PARENTS, PRIYANKA, REZA, script, SIZED, SONS, STRANGER, TALLY, TILES,
+  PARENTS, PRIYANKA, REZA, script, SIZED, SONS, STRANGER, TALLY,
   type Facts, type Shot, type Step,
 } from './story.ts';
 import { VillagePicture } from './village.ts';
@@ -217,14 +217,6 @@ function homeNow(): { x: number; y: number; size: number } {
   const [ex, ey] = onEarth([gx, gy]);
   return { x: lerp(x, ex, pose.earth), y: lerp(y, ey, pose.earth), size: lerp(1, radius * uPlace.value.z, pose.earth) };
 }
-/** The middle of a country, on the way as well. */
-function countrySpot(country: number): [number, number] {
-  const own = hexagons.filter((h) => h.country === country);
-  const mean = (of: 'x' | 'y') => own.reduce((sum, h) => sum + h[of], 0) / own.length;
-  const [ex, ey] = onEarth(earthly.middle(country));
-  return [lerp(mean('x'), ex, pose.earth), lerp(mean('y'), ey, pose.earth)];
-}
-
 /** The outline of the hexagon where someone lives. */
 function outlineOf(id: Id): Strokes {
   const [x, y] = hexagonOf(id)!;
@@ -1635,15 +1627,7 @@ function writeStory() {
     const [px, py] = toScreen(...place);
     name(px, py - 54, title, about(year), 'main', true);
   };
-  if (at < SIZED && at > 0 && arrived) {
-    // Named in the middle of the country, or below her dot.
-    const countryName = (country: number, below: string) => {
-      const [px, py] = mapSpot(countrySpot(country), MAP_YEAR);
-      name(px, py - 16, population.countries[country].name, below, 'main pin', true);
-    };
-    if (at < TILES) pin([homeNow().x, homeNow().y], 'Priyanka', at === LAND ? 'India' : '');
-    else for (const country of [INDIA, CANADA]) countryName(country, `${count(hexagons.filter((h) => h.country === country).length)} hexagons`);
-  }
+  if (at < SIZED && at > 0 && arrived) pin([homeNow().x, homeNow().y], 'Priyanka', at === LAND ? 'India' : '');
   if (at === GRANDMOTHER && t > 0.8) {
     const [x, y] = evePlace();
     mark(eve.born, [(x - pose.centre[0]) * pose.map, heightOf(eve.born), -(y - pose.centre[1]) * pose.map], 'Eve');
