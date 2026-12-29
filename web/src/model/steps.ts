@@ -19,8 +19,8 @@ export type Step = {
   top: { country: number; x: number; y: number; hexagons: number }[];
   /** What stands at each occupied cell, by cellKey. */
   cells: Map<number, Hexagon>;
-  /** Continents with nothing but pooled hexagons, with one of those. */
-  alone: { continent: number; x: number; y: number; people: number }[];
+  /** Continents with nothing but pooled hexagons, with one of those and the country it stands in. */
+  alone: { continent: number; home: number; x: number; y: number; people: number }[];
 };
 
 export function buildSteps(population: Population, layout: Layout): Step[] {
@@ -32,7 +32,7 @@ export function buildSteps(population: Population, layout: Layout): Step[] {
     const { slot, q, r, fill } = layout.at[k];
 
     const cells = new Map<number, Hexagon>();
-    const pools = new Map<number, { continent: number; x: number; y: number; people: number }>();
+    const pools = new Map<number, { continent: number; home: number; x: number; y: number; people: number }>();
     const settled = new Set<number>();
     const sums = new Map<number, [x: number, y: number, n: number]>();
     let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -48,7 +48,7 @@ export function buildSteps(population: Population, layout: Layout): Step[] {
       y0 = Math.min(y0, y);
       y1 = Math.max(y1, y);
       if (pooled) {
-        pools.set(continent, { continent, x, y, people: continents[continent] });
+        pools.set(continent, { continent, home: country, x, y, people: continents[continent] });
         continue;
       }
       settled.add(continent);

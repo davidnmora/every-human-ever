@@ -2,7 +2,7 @@
 
 **Next:** David reacts to the family tree's story (its words, order and pace) and to the map tree, and picks the lead. Then window 5, phases 8-9 (choose the lead, recording mode).
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..19`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..19`. Exploring: `#person=continent.period.number`, `#view=overlap` or `eve`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -19,8 +19,10 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28, window 4 again, after David's feedback: the family page opens as a guided story in 13 steps (`web/src/pages/family/story.ts` has the words and shots). The free view is behind "Skip the story" and at the end; "Tell the story" leads back.
 - 2026-12-28, window 4 again, David's questions (what became of the other women's descendants, and was there an Adam): six more story steps, 14-19, and the science in the grey notes. `web/src/model/village.ts` is the example, `web/src/pages/family/village.ts` draws it.
 - 2026-12-28: David had the river removed (page, `threads.ts`, `stream.ts`, its tests). It is in git before this commit if it is ever wanted. The map tree got Eve and Adam.
+- 2026-12-28: the hexagon map can turn into the real outlines, in the Equal Earth projection. `pipeline/outlines.py` exports `outlines.json`; `web/src/model/outlines.ts` (where each hexagon goes, what happens when), `web/src/render/outlines.ts`, `web/src/pages/hexmap/earth.ts`.
 
 ## Decisions
+- Equal Earth: hexagons travel to places inside their own country, west to west and north to north, close up, and the outlines come in over them; back is the reverse (1.5 s, `phases` in `model/outlines.ts`). The outlines are laid over the hexagons' own box, so the camera hardly moves. Fills say which country it is, not how many people: no density scale. Nothing falls off this map. `window.hexmap.still(year, morph)` draws any moment, for checks and for the recording mode.
 - Family story, steps 14-17: a small made-up village (12 couples, 10 generations), labelled as such and not part of the simulated world. Its seed was picked so that one mother line is left exactly at the end, two of Eve's daughters carry it, a neighbour with only sons is still everyone's ancestor, and each first woman is an ancestor of all or of nobody. `cast` checks this and `village.test.ts` guards it. Ordinary random villages take longer to come down to one thread.
 - Family story, step 19 (David asked why Adam's partner is not Eve): a close-up of Adam's family, a sketch: his thread through sons goes on, hers through daughters ends. The words say "most likely", because she could also be on Eve's own mother line.
 - Family story: the science is in the small grey notes, where each claim comes up: what mitochondrial DNA is (step 4), the clock (10), why Africa (13), the Y chromosome (18). "About" has it in full. On phones a note has room for three lines.
@@ -65,6 +67,9 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - The bar of continents runs as on a map, west to east and north before south (David's wish). Only the bar: the data keeps its order.
 
 ## Known limits
+
+- The projection behind the hexagon maps is √3 too wide (`STRETCH` in `geography.py`), found when the outlines were added. The outlines are right. Fixing the maps means a new layout and new lines, and checking the people of the family story.
+- Equal Earth: where labels are crowded, one can land on a neighbour (Pakistan's on Kazakhstan). The smallest islands are hard to see and to point at without zooming in.
 - Individual lives do not vary by country within a continent, only by continent and period.
 - Up close, threads and figures can overlap, because places are random rather than seats.
 - The source smooths over the 1918 flu, both world wars and the 1870s famines, so they do not show. Several event sources are Wikipedia; worth replacing before the video.

@@ -62,6 +62,20 @@ another country, except Britain and Ireland.
 
 `data/layout-report.txt` lists how many hexagons appear, vanish and move at each step.
 
+## outlines.json (version 1)
+
+The countries' real outlines in the Equal Earth projection, centred on 11° E, from Natural Earth (1:50 million).
+Written by `pipeline/outlines.py`. About 120 KB when compressed; the site loads it after the first picture.
+
+| Field | Meaning |
+|---|---|
+| `scale` | Units per 1 of the projection. The land is about 5.4 wide, with y up. |
+| `countries` | Codes, in the same order as `population.json`. |
+| `rings` | Per country, its pieces of land, largest first. Each is x, y, x, y and so on: the first point, then steps from point to point. They run anticlockwise and are not closed. |
+
+Neighbours share the points of their border. Holes are left out, so an enclave (Lesotho, San Marino) must be drawn after
+the country around it: larger countries first. Countries too small for a shape are small squares.
+
 ## people.json (version 2)
 
 Births and lifespans by continent and period, from which the site computes every single person (`web/src/model/people.ts`).

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { isPooled, type Layout, type Population } from '../model/data.ts';
 import { SQRT3 } from '../model/hexgrid.ts';
-import { moves } from '../model/moves.ts';
+import { moves, type Hex as Stand } from '../model/moves.ts';
+import type { Places } from '../model/outlines.ts';
 import type { Step } from '../model/steps.ts';
 import { continentColour, countryColour, GROUND, INK } from './palette.ts';
 
@@ -19,6 +20,13 @@ const vertexShader = /* glsl */ `
   uniform sampler2D uFocus;  // one texel per country: 1 keeps its colour, 0 fades
   uniform vec3 uGround;
   uniform vec3 uInk;
+  // Only where the hexagons can turn into the countries' real outlines (phases in model/outlines.ts).
+  #ifdef EARTH
+  attribute vec4 aGoal;    // place inside the outline: from x, y, to x, y
+  attribute vec2 aGoalSize;  // from, to
+  uniform vec3 uPlace;     // where the outlines' origin is, and how large they are
+  uniform vec4 uPhase;     // travel, close, fill, sink
+  #endif
   varying vec3 vColour;
   varying vec3 vEmpty;
   varying vec2 vAt;
@@ -32,17 +40,29 @@ const vertexShader = /* glsl */ `
     // Below zero: another mesh shows this one falling.
     float size = aState.y < -0.5 ? 0.0 : aState.x > 0.5 ? (aState.y > 0.5 ? 1.0 : leave) : appear;
     float outline = mix(aState.z, aState.w, uT);
-    float big = 1.0 / uPixel;                       // hexagon radius in pixels
-    float gap = clamp((big - 2.5) * 0.12, 0.0, 1.2) * uPixel;
+    vec2 centre = mix(aMove.xy, aMove.zw, uT);
+    float radius = 1.0;
+    float full = mix(aLayer.y, aLayer.z, uT);
+    float loose = 0.0;                              // apart from its country, without outline
+    #ifdef EARTH
+    centre = mix(centre, uPlace.xy + uPlace.z * mix(aGoal.xy, aGoal.zw, uT), uPhase.x);
+    radius = mix(1.0, uPlace.z * mix(aGoalSize.x, aGoalSize.y, uT), uPhase.x);
+    full = mix(full, 2.0, uPhase.x);
+    loose = smoothstep(0.0, 0.3, uPhase.x);
+    outline *= 1.0 - loose;
+    #endif
+    float pixel = uPixel / radius;
+    float big = 1.0 / pixel;                        // hexagon radius in pixels
+    float gap = clamp((big - 2.5) * 0.12, 0.0, 1.2) * pixel;
     vec3 colour = aLook.rgb;
     float focus = texture2D(uFocus, vec2((aLook.w + 0.5) / 256.0, 0.5)).r;
     colour = mix(uGround, colour, 0.38 + 0.62 * focus);
     // Gaps open between hexagons on the move, so what lies behind them swells to keep the country whole.
-    float swell = 1.03 + (0.08 + 0.32 * aLayer.w) * sin(3.14159 * uT);
+    float swell = mix(1.03 + (0.08 + 0.32 * aLayer.w) * sin(3.14159 * uT), 1.0 - 2.0 * gap, loose);
     if (aLayer.x < 0.5) {
       size *= 1.0 - gap;
     } else if (aLayer.x < 1.5) {
-      size *= swell + outline * clamp(big * 0.5, 1.2, 3.2) * uPixel;
+      size *= swell + outline * clamp(big * 0.5, 1.2, 3.2) * pixel;
       colour = mix(uGround, uInk, 0.38 + 0.62 * focus);
     } else {
       size *= swell;
@@ -51,9 +71,12 @@ const vertexShader = /* glsl */ `
     vColour = colour;
     vEmpty = mix(uGround, colour, 0.16);
     vAt = position.xy;
-    vLevel = aLayer.x < 0.5 ? mix(aLayer.y, aLayer.z, uT) : 2.0;
-    vEdge = 1.0 - clamp(2.0 * uPixel, 0.07, 0.3);
-    vec2 centre = mix(aMove.xy, aMove.zw, uT);
+    #ifdef EARTH
+    size *= mix(1.0, 1.2, uPhase.y) * (1.0 - uPhase.w);
+    #endif
+    size *= radius;
+    vLevel = aLayer.x < 0.5 ? full : 2.0;
+    vEdge = 1.0 - clamp(2.0 * pixel, 0.07, 0.3);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(centre + position.xy * size, 0.0, 1.0);
   }
 `;
@@ -103,23 +126,29 @@ export class HexField {
   readonly mesh: THREE.Mesh;
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly material: THREE.ShaderMaterial;
-  private readonly colours: THREE.Color[];
+  readonly colours: THREE.Color[];
+  /** Shared with what is drawn over the hexagons. */
+  readonly uniforms;
   private readonly continents: THREE.Color[];
   private readonly move: THREE.InstancedBufferAttribute;
   private readonly state: THREE.InstancedBufferAttribute;
   private readonly look: THREE.InstancedBufferAttribute;
   private readonly layer: THREE.InstancedBufferAttribute;
+  private readonly goal: THREE.InstancedBufferAttribute | null;
+  private readonly goalSize: THREE.InstancedBufferAttribute | null;
   private readonly focus = new Uint8Array(256 * 4).fill(255);
   private readonly focusTexture = new THREE.DataTexture(this.focus, 256, 1);
   private pair = -1;
   private falling: Falling = 'none';
+  private places: Places | null = null;
   /** The hexagons that fall in the current step. */
   leaving: Leaving[] = [];
   private readonly layout: Layout;
   private readonly steps: Step[];
   private readonly population: Population;
 
-  constructor(layout: Layout, steps: Step[], population: Population) {
+  /** With `earth`, the hexagons can also travel to places inside the countries' real outlines. */
+  constructor(layout: Layout, steps: Step[], population: Population, earth = false) {
     this.population = population;
     this.layout = layout;
     this.steps = steps;
@@ -139,19 +168,25 @@ export class HexField {
     this.state = attribute('aState', 4);
     this.look = attribute('aLook', 4);
     this.layer = attribute('aLayer', 4);
+    this.goal = earth ? attribute('aGoal', 4) : null;
+    this.goalSize = earth ? attribute('aGoalSize', 2) : null;
+    this.uniforms = {
+      uT: { value: 0 },
+      uPixel: { value: 1 },
+      uFocus: { value: this.focusTexture },
+      uGround: { value: GROUND },
+      uInk: { value: INK },
+      uStrength: { value: 1 },
+      uPlace: { value: new THREE.Vector3(0, 0, 1) },
+      uPhase: { value: new THREE.Vector4(0, 0, 0, 0) },
+    };
     this.material = new THREE.ShaderMaterial({
+      defines: earth ? { EARTH: '' } : {},
       vertexShader,
       fragmentShader,
       depthTest: false,
       depthWrite: false,
-      uniforms: {
-        uT: { value: 0 },
-        uPixel: { value: 1 },
-        uFocus: { value: this.focusTexture },
-        uGround: { value: GROUND },
-        uInk: { value: INK },
-        uStrength: { value: 1 },
-      },
+      uniforms: this.uniforms,
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
@@ -169,10 +204,11 @@ export class HexField {
     this.focusTexture.needsUpdate = true;
   }
 
-  /** Show the map `t` of the way from step `k` to the next one. Returns whether `leaving` is new. */
-  show(k: number, t: number, unitsPerPixel: number, falling: Falling): boolean {
-    const fresh = k !== this.pair || falling !== this.falling;
+  /** Show the map `t` of the way from step `k` to the next one. `places` is needed once `uPhase` is above 0. Returns whether `leaving` is new. */
+  show(k: number, t: number, unitsPerPixel: number, falling: Falling, places: Places | null = null): boolean {
+    const fresh = k !== this.pair || falling !== this.falling || places !== this.places;
     this.falling = falling;
+    this.places = places;
     if (fresh) this.fill(k);
     this.material.uniforms.uT.value = t;
     this.material.uniforms.uPixel.value = unitsPerPixel;
@@ -203,12 +239,21 @@ export class HexField {
     // Lowest rank first, so the largest country's outline ends up uppermost.
     const top = [...new Set([...topB, ...topA])].reverse();
 
-    type Hex = [country: number, ax: number, ay: number, bx: number, by: number, inA: number, inB: number, fillA: number, fillB: number, stray: number];
+    type Hex = [country: number, ax: number, ay: number, bx: number, by: number, inA: number, inB: number, fillA: number, fillB: number, stray: number, goal: number[]];
     const rest: Hex[] = [];
     const groups = new Map<number, Hex[]>(top.map((c) => [c, []]));
     const add = (h: Hex) => (groups.get(h[0]) ?? rest).push(h);
     const losses = this.losses(k, next);
     this.leaving = [];
+    const goals = this.places && [this.places.at(k), this.places.at(next)];
+    const none = [0, 0, 0, 0, 0, 0];
+    /** Goals of a hexagon at either end. A fill of 0 marks an end that is no hexagon of that step: it stays with the other. */
+    const goalOf = (a: Stand | null, b: Stand | null, from: Stand, to: Stand) => {
+      if (!goals) return none;
+      const [ax, ay, sizeA] = !a && !from.fill ? goals[1].subarray(3 * b!.h) : goals[0].subarray(3 * from.h);
+      const [bx, by, sizeB] = !b && !to.fill ? goals[0].subarray(3 * a!.h) : goals[1].subarray(3 * to.h);
+      return [ax, ay, bx, by, sizeA, sizeB];
+    };
     for (const { a, b, from, to, block } of moves(this.layout, this.population, k, next)) {
       const { country, fill } = (b ?? a)!;
       const left = losses.get(country) ?? 0;
@@ -220,17 +265,21 @@ export class HexField {
         this.leaving.push({ step: k, ax: from.x, ay: from.y, bx: from.x + dx, by: from.y + dy, colour: this.colours[country] });
       }
       const stray = a && b && block ? Math.min(1, Math.hypot(to.x - from.x - block[0], to.y - from.y - block[1]) / SQRT3) : 0;
-      add([country, from.x, from.y, to.x, to.y, Number(!!a), b ? 1 : falls ? -1 : 0, (a ?? b)!.fill, fill, stray]);
+      add([country, from.x, from.y, to.x, to.y, Number(!!a), b ? 1 : falls ? -1 : 0, (a ?? b)!.fill, fill, stray, goalOf(a, b, from, to)]);
     }
 
     let n = 0;
     const put = (hexes: Hex[], layer: number, outlineA: number, outlineB: number) => {
-      for (const [country, ax, ay, bx, by, inA, inB, fillA, fillB, stray] of hexes) {
+      for (const [country, ax, ay, bx, by, inA, inB, fillA, fillB, stray, goal] of hexes) {
         const c = (isPooled(fillB) ? this.continents : this.colours)[country];
         this.move.setXYZW(n, ax, ay, bx, by);
         this.state.setXYZW(n, inA, inB, outlineA, outlineB);
         this.look.setXYZW(n, c.r, c.g, c.b, country);
         this.layer.setXYZW(n, layer, LEVELS[fillA & 127], LEVELS[fillB & 127], stray);
+        if (this.places) {
+          this.goal!.setXYZW(n, goal[0], goal[1], goal[2], goal[3]);
+          this.goalSize!.setXY(n, goal[4], goal[5]);
+        }
         n++;
       }
     };
@@ -240,7 +289,7 @@ export class HexField {
       for (const layer of [RIM, BACKING, HEXAGON]) put(groups.get(country)!, layer, oa, ob);
     }
     this.geometry.instanceCount = n;
-    for (const attribute of [this.move, this.state, this.look, this.layer]) {
+    for (const attribute of [this.move, this.state, this.look, this.layer, ...(this.places ? [this.goal!, this.goalSize!] : [])]) {
       attribute.clearUpdateRanges();
       attribute.addUpdateRange(0, n * attribute.itemSize);
       attribute.needsUpdate = true;

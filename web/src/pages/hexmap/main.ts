@@ -5,13 +5,14 @@ import { load } from '../../model/data.ts';
 import { CATASTROPHES, membersOf, type Catastrophe } from '../../model/events.ts';
 import { people, yearLabel } from '../../model/format.ts';
 import { cellKey, nearestHex } from '../../model/hexgrid.ts';
-import { buildSteps, type Box } from '../../model/steps.ts';
+import { buildSteps, type Box, type Hexagon } from '../../model/steps.ts';
 import { Fallers } from '../../render/fallers.ts';
 import { HexField, type Falling } from '../../render/hexes.ts';
 import { GROUND } from '../../render/palette.ts';
 import { View, type Insets } from '../../render/view.ts';
 import { EventCard } from './card.ts';
 import { ContinentBar } from './continents.ts';
+import { Earth } from './earth.ts';
 import { Markers } from './markers.ts';
 import { Timeline, type Axis, type Reach } from './timeline.ts';
 
@@ -58,9 +59,10 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.setClearColor(GROUND, 1);
 const scene = new THREE.Scene();
-const field = new HexField(layout, steps, population);
+const field = new HexField(layout, steps, population, true);
 const fallers = new Fallers();
-scene.add(field.mesh, fallers.mesh);
+const earth = new Earth(field, layout);
+scene.add(field.mesh, fallers.mesh, earth.group);
 const view = new View();
 const timeline = new Timeline($('#timeline'), steps, population);
 
@@ -209,7 +211,8 @@ let falling: Falling = 'none';
 /** The step `falling` was decided for; -1 to decide again. */
 let fallingIn = -1;
 function fallsIn(k: number): Falling {
-  if (stillness.matches) return 'none';
+  // They fall off the hexagon map only.
+  if (stillness.matches || earth.on) return 'none';
   if (replay) return k < stepOf(replay.to) ? members.get(replay)! : 'none';
   return playing ? 'all' : 'none';
 }
@@ -221,7 +224,8 @@ function draw() {
   // No easing between steps: that would make playback stop and start at each of them.
   const t = at - k;
   const box = boxAt(k, t);
-  view.frame(box, (box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide));
+  view.frame(earth.frame(box), lerp((box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide), 1, earth.travel));
+  earth.setTop(steps[k], steps[Math.min(last, k + 1)], t);
   const near = Math.round(at);
   showStep(near);
   const next = steps[Math.min(last, k + 1)].continents;
@@ -233,7 +237,8 @@ function draw() {
   // Settled once per step, so that what has begun to fall does so even if playback is paused.
   if (k !== fallingIn) falling = fallsIn(k);
   fallingIn = k;
-  if (field.show(k, t, view.unitsPerPixel, falling)) fallers.add(field.leaving);
+  if (earth.morph === 1) field.uniforms.uPixel.value = view.unitsPerPixel;
+  else if (field.show(k, t, view.unitsPerPixel, falling, earth.morph > 0 ? earth.places : null)) fallers.add(field.leaving);
   fallers.update(k, t, elapsed, view, innerHeight - insets.bottom + 14);
   markers.select(replay ?? (playing ? eventIn[k] : null));
   renderer.render(scene, view.camera);
@@ -252,12 +257,14 @@ function placeLabels(k: number, t: number, near: number) {
     const { country, hexagons } = spot;
     const from = a.get(country) ?? b.get(country) ?? spot;
     const to = b.get(country) ?? from;
-    const [x, middle] = view.toScreen(lerp(from.x, to.x, t), lerp(from.y, to.y, t));
     const { root, width, height } = labels.get(country)!;
     const w = narrow ? 14 : width;
     const h = narrow ? 18 : height;
     // Half the width of the country, were it round. A label that does not fit goes underneath, or above.
-    const radius = Math.sqrt(hexagons * 0.83) / view.unitsPerPixel;
+    const home = (spot as { home?: number }).home ?? country;
+    const [wx, wy, half] = earth.label(home, lerp(from.x, to.x, t), lerp(from.y, to.y, t), Math.sqrt(hexagons * 0.83));
+    const [x, middle] = view.toScreen(wx, wy);
+    const radius = half / view.unitsPerPixel;
     const outside = radius + h / 2 + 4;
     const spots = narrow || radius > 28 ? [0, outside, -outside] : [outside, -outside, outside + h];
     const free = (dy: number) =>
@@ -268,11 +275,17 @@ function placeLabels(k: number, t: number, near: number) {
   }
 }
 
+function hexagonAt(k: number, x: number, y: number): Hexagon | undefined {
+  if (earth.morph === 0) return steps[k].cells.get(cellKey(...nearestHex(x, y)));
+  const country = earth.morph === 1 ? earth.countryAt(x, y) : -1;
+  return country < 0 ? undefined : { country, pooled: false, full: 1 };
+}
+
 function pick() {
   hover = -1;
   if (pointer && !playing && Math.abs(at - Math.round(at)) < 0.02) {
     const s = steps[Math.round(at)];
-    const hexagon = s.cells.get(cellKey(...nearestHex(...view.toWorld(...pointer))));
+    const hexagon = hexagonAt(Math.round(at), ...view.toWorld(...pointer));
     if (hexagon) {
       const { country, pooled, full } = hexagon;
       const { name, continent } = population.countries[country];
@@ -287,7 +300,7 @@ function pick() {
           el('small', 'Everyone in countries here with under 200,000 people.'),
         );
       } else {
-        tip.replaceChildren(el('b', name), `${people(s.pop[country])} people`);
+        tip.replaceChildren(el('b', name), s.pop[country] ? `${people(s.pop[country])} people` : 'No people counted here');
       }
       if (full < 1) tip.append(el('small', `Hexagon ${Math.round(full * 100)}% full`));
       tip.hidden = false;
@@ -383,6 +396,14 @@ const choice = (group: string, choose: (value: string) => void) => {
 };
 choice('#axis', (value) => timeline.setAxis(value as Axis, !stillness.matches));
 choice('#reach', (value) => timeline.setReach(value as Reach, !stillness.matches));
+choice('#shape', (value) => {
+  earth.wanted = value === 'earth';
+  earth.held = null;
+  document.body.classList.toggle('earth', earth.wanted);
+  fallers.clear();
+  fallingIn = -1;
+  dirty = true;
+});
 
 const about = $<HTMLDialogElement>('#about');
 $('#about-open').addEventListener('click', () => about.showModal());
@@ -403,12 +424,36 @@ addEventListener('keydown', (e) => {
 
 await document.fonts.load("780 40px 'Archivo Variable'").catch(() => {});
 showStep(0);
-const asked = steps.findIndex((s) => s.year === Number(new URLSearchParams(location.hash.slice(1)).get('year') ?? NaN));
+const hash = new URLSearchParams(location.hash.slice(1));
+const asked = steps.findIndex((s) => s.year === Number(hash.get('year') ?? NaN));
 if (asked >= 0) at = asked;
 setPlaying(false);
 goal = null;
 resize();
 if (asked < 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => !playing && at === 0 && setPlaying(true), 1400);
+
+// After the first picture, because most visits never need the outlines.
+requestAnimationFrame(() =>
+  earth.load(import.meta.env.BASE_URL).then(
+    () => {
+      renderer.compile(scene, view.camera);
+      if (hash.get('map') !== 'earth') return;
+      $<HTMLButtonElement>('#shape [value=earth]').click();
+      dirty = earth.move(Infinity);
+    },
+    () => ($('#shape').hidden = true),
+  ),
+);
+
+// Any moment between the two maps, for checks and for the recording mode.
+Object.assign(window, {
+  hexmap: {
+    still: (year: number, morph: number) => {
+      seek(stepOf(year), false);
+      earth.held = morph;
+    },
+  },
+});
 
 let before = performance.now();
 function tick(now: number) {
@@ -434,6 +479,7 @@ function tick(now: number) {
     endReplay();
   }
   if (fallers.busy) dirty = true;
+  if (earth.move(stillness.matches ? Infinity : dt)) dirty = true;
   if (dirty) {
     dirty = false;
     draw();

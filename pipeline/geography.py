@@ -13,6 +13,9 @@ from paths import INPUT
 # Centred a little east of Greenwich so that the seam falls in the Bering Strait, not through Chukotka.
 CENTRE_LON = 11.0
 A1, A2, A3, A4 = 1.340264, -0.081106, 0.000893, 0.003796
+# `equal_earth` makes everything this much too wide: a mistake found after the hexagon maps were built on it. They depend
+# on it, and so do the people on them, so it stays until all data is made anew. True shapes divide x by it.
+STRETCH = math.sqrt(3)
 MAX_SEGMENT = 0.012
 TOLERANCE = 0.0025
 
@@ -44,19 +47,16 @@ def country_code(properties):
     return properties["ADM0_A3"] if code == "-99" else code
 
 
-@functools.lru_cache(maxsize=None)
-def rings():
-    """{code: [outer ring as an (n, 2) array, ...]}, largest first. Holes are left out: enclaves draw on top."""
+def parts():
+    """Every piece of land as (code, outer ring, holes), projected, in the detail of the source."""
     with open(INPUT / "ne-countries-50m.geojson") as f:
         features = json.load(f)["features"]
-    out = {}
     for feature in features:
         code = country_code(feature["properties"])
         if code in UNPEOPLED:
             continue
         geometry = feature["geometry"]
-        parts = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
-        for part in parts:
+        for part in geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]:
             lon, lat = np.mean(part[0], axis=0)[:2]
             home = code
             if code == "FRA":
@@ -68,13 +68,26 @@ def rings():
                 # Crosses the seam: keep the side most of it is on.
                 side = np.sign(np.median(xy[:, 0]))
                 xy = xy[np.sign(xy[:, 0]) == side]
-            shape = Polygon(xy).simplify(TOLERANCE)
-            shape = Polygon(xy) if shape.is_empty else shape
-            out.setdefault(home, []).append(np.array(segmentize(shape, MAX_SEGMENT).exterior.coords))
-    for code, lonlat in POINTS.items():
+            yield home, xy, [equal_earth(np.array(hole)[:, :2]) for hole in part[1:]]
+
+
+def dot(code):
+    """A small square for a country without a shape."""
+    c = equal_earth(np.array(POINTS[code], float))
+    return c + 0.002 * np.array([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]])
+
+
+@functools.lru_cache(maxsize=None)
+def rings():
+    """{code: [outer ring as an (n, 2) array, ...]}, largest first. Holes are left out: enclaves draw on top."""
+    out = {}
+    for code, xy, _ in parts():
+        shape = Polygon(xy).simplify(TOLERANCE)
+        shape = Polygon(xy) if shape.is_empty else shape
+        out.setdefault(code, []).append(np.array(segmentize(shape, MAX_SEGMENT).exterior.coords))
+    for code in POINTS:
         if code not in out:
-            c = equal_earth(np.array(lonlat, float))
-            out[code] = [c + 0.002 * np.array([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]])]
+            out[code] = [dot(code)]
     for code in out:
         out[code].sort(key=lambda r: -ring_area(r))
     return out

@@ -6,7 +6,7 @@ export OPENBLAS_NUM_THREADS = 1
 	python3.12 -m venv .venv && .venv/bin/pip install -qr requirements.txt && touch .venv
 
 data: .venv
-	$(PY) pipeline/download.py && $(PY) pipeline/population.py && $(PY) pipeline/layout.py && $(PY) pipeline/people.py && node web/scripts/lines.ts && $(MAKE) test
+	$(PY) pipeline/download.py && $(PY) pipeline/population.py && $(PY) pipeline/layout.py && $(PY) pipeline/outlines.py && $(PY) pipeline/people.py && node web/scripts/lines.ts && $(MAKE) test
 
 test: .venv
 	$(PY) -m pytest -q pipeline
