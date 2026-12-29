@@ -61,6 +61,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - People's ages were redone in phase 7: too many adults of the past lived to 100, because the top 4% of ages were spread evenly. Everyone kept their birth and place, but ages changed, on the river too.
 - On phones the links to the pages take the place of the title.
 - No UI framework so far. Reconsider Svelte in phase 8, when three pages share navigation, cards and controls; `model/` and `render/` would not change.
+- The bar of continents runs as on a map, west to east and north before south (David's wish). Only the bar: the data keeps its order.
 
 ## Known limits
 - Individual lives do not vary by country within a continent, only by continent and period.

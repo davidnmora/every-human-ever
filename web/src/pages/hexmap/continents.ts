@@ -13,6 +13,8 @@ const SHORTER: Record<string, string[]> = {
   'South America': ['S. America', 'S. Am.', 'SA'],
   Oceania: ['Oc.'],
 };
+/** As on a map: west to east, and north before south. */
+const ORDER = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Oceania'];
 /** Colours on which dark text reads better than light. */
 const DARK_TEXT = new Set(['Asia', 'South America']);
 
@@ -35,9 +37,9 @@ export class ContinentBar {
       part.style.background = CONTINENTS[c];
       part.classList.toggle('dark', DARK_TEXT.has(name));
       part.append(label, amount);
-      root.append(part);
       return { name, names: [name, ...(SHORTER[name] ?? [])], root: part, label, amount, shown: '' };
     });
+    root.append(...[...this.parts].sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name)).map((part) => part.root));
   }
 
   /** Call when the space for the bar has changed, and once the font has loaded. */
