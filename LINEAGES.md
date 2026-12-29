@@ -66,6 +66,7 @@ The story must make these clear, each when it first matters, in words and pictur
 - "Unrelated" needs care: they are related through mothers only long ago, but probably much sooner through other ancestors.
 - Priyanka herself may change if the people change. Pick again if needed; `story.test.ts` guards the facts.
 - Be careful and plain about colonisation, the collapse of Indigenous populations and slavery. Name peoples respectfully and do not invent individual histories for real groups.
+- David, 2026-12-29: change the story as much as needed to help people understand the data, its context and the approximations made. Say what is measured, what is estimated and what is our own model, where each first matters (phase 4), and in full in "About" (phase 5).
 - Handle the Bering Strait better: it is at both edges of our map, and lines now sweep across Europe.
 
 ## Phases
