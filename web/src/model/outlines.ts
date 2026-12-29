@@ -42,6 +42,24 @@ function inside({ rings, x0, y0, x1, y1 }: Outline, x: number, y: number): boole
   return odd;
 }
 
+/** The bounds of the land without far-off islands, which would leave wide margins of empty sea. */
+export function mainland(outlines: Outline[]) {
+  const total = outlines.reduce((sum, o) => sum + o.area, 0);
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const ring of outlines.flatMap((o) => o.rings)) {
+    let area = 0;
+    eachEdge(ring, (ax, ay, bx, by) => (area += (ax * by - bx * ay) / 2));
+    if (area < 0.0005 * total) continue;
+    eachEdge(ring, (x, y) => {
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+    });
+  }
+  return box;
+}
+
 /** From large to small. Outlines have no holes, so an enclave must be drawn after the country around it, and found before it. */
 export const bySize = (outlines: Outline[]) => outlines.map((_, c) => c).sort((a, b) => outlines[b].area - outlines[a].area);
 

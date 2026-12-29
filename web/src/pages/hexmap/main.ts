@@ -224,7 +224,8 @@ function draw() {
   // No easing between steps: that would make playback stop and start at each of them.
   const t = at - k;
   const box = boxAt(k, t);
-  view.frame(earth.frame(box), lerp((box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide), 1, earth.travel));
+  earth.place(box, view.aspect);
+  view.frame(box, lerp((box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide), 1, earth.travel));
   earth.setTop(steps[k], steps[Math.min(last, k + 1)], t);
   const near = Math.round(at);
   showStep(near);

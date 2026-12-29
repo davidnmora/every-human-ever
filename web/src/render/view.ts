@@ -25,6 +25,11 @@ export class View {
     Object.assign(this, { width, height, insets });
   }
 
+  /** The free area's width over its height. */
+  get aspect() {
+    return (this.width - this.insets.left - this.insets.right) / (this.height - this.insets.top - this.insets.bottom);
+  }
+
   /** `shrink` below 1 leaves the map smaller than the space it has. */
   frame(box: Box, shrink: number) {
     this.box = box;

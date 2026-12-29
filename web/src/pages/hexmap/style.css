@@ -175,7 +175,8 @@ dialog form button { padding: 9px 18px; background: var(--ink); color: var(--gro
   .note { font-size: 13px; }
   .key .lost { flex: none; }
   #options { margin: 0; column-gap: 12px; }
-  .choice { gap: 5px; }
+  /* The buttons say enough, and all have to fit on one line. */
+  .choice > span { display: none; }
   #about-open, .choice button { padding-block: 2px; }
   #reset { bottom: auto; top: 40px; }
   /* Beside most of the map instead of over it. */

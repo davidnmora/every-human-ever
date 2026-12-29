@@ -28,14 +28,13 @@ const lineShader = /* glsl */ `
   ${common}
   uniform sampler2D uTop;  // one texel per country: 1 for the largest five
   uniform vec3 uInk;
-  uniform float uRim;      // 1: dark, around the largest five. 0: a thin gap between all countries.
   void main() {
     float zoom = uPlace.z / uPixel;
-    float width = mix(clamp(zoom * 0.004, 0.6, 1.4), clamp(zoom * 0.006, 1.2, 3.0) * texture2D(uTop, vec2((aOf.x + 0.5) / 256.0, 0.5)).r, uRim);
+    float width = clamp(zoom * 0.006, 1.2, 3.0) * texture2D(uTop, vec2((aOf.x + 0.5) / 256.0, 0.5)).r;
     // Small islands would be nothing but line.
     width *= smoothstep(2.0, 16.0, aOf.y * zoom);
-    float side = (position.y - 0.5 * (1.0 - uRim)) * width * uPixel;
-    vColour = mix(uGround, uInk, uRim * focus(aOf.x));
+    float side = position.y * width * uPixel;
+    vColour = mix(uGround, uInk, focus(aOf.x));
     vec2 at = uPlace.xy + uPlace.z * mix(aEnds.xy, aEnds.zw, position.x) + mix(aOut.xy, aOut.zw, position.x) * side;
     gl_Position = projectionMatrix * viewMatrix * vec4(at, 0.0, 1.0);
   }
@@ -56,10 +55,10 @@ export class Outlines {
 
   constructor(outlines: Outline[], field: HexField) {
     const uniforms = { ...field.uniforms, uTop: { value: this.topTexture } };
-    const add = (geometry: THREE.BufferGeometry, vertexShader: string, rim = 0) => {
+    const add = (geometry: THREE.BufferGeometry, vertexShader: string) => {
       const material = new THREE.ShaderMaterial({
         vertexShader, fragmentShader, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide,
-        uniforms: { ...uniforms, uRim: { value: rim } },
+        uniforms,
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
@@ -105,7 +104,6 @@ export class Outlines {
     line.setAttribute('aOf', new THREE.InstancedBufferAttribute(new Float32Array(of), 2));
     add(fill, fillShader);
     add(line, lineShader);
-    add(line, lineShader, 1);
   }
 
   /** The countries with a dark outline, `t` of the way from one set to the next. */
