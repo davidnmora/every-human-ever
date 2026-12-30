@@ -2,9 +2,11 @@
 
 **Next:** David looks at Adam's tree in the story and picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `ADAM-AND-EVE.md` and `LINEAGES.md` are carried out in full; the results of each phase, and the table of steps, are at the end of `ADAM-AND-EVE.md`.
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..37`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth, `#globe=1` as a globe) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..37`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
+
 
 ## Done
+- 2026-12-30: the hexagon map and the family tree can roll up into a globe and back, at any moment (`#globe=1`). `web/src/model/globe.ts` (the bending, also in reverse) and `web/src/render/globe.ts` (the same for shaders, the sea, what the globe hides). All that lies or stands on the map goes through the one `curl`, so it moves together. The radius is the unit of the projection, so areas are the same as on the flat map. In the family tree the map bends around the place in the middle of the picture (`shape` in `family/main.ts`): that place stays put, so all shots of the story still work; lines are shorter (`RISE`), close-ups are flat, and `around` and `pull` in a shot turn only the globe. Lines from the Americas to Siberia take the way over the Bering Strait there (`overStrait` in `model/lines.ts`).
 - 2026-12-28: data, genetics and code-reuse research; plan written.
 - 2026-12-28, phase 1: `pipeline/download.py`, `population.py`. Exports `population.json`.
 - 2026-12-28, phase 2: `pipeline/geography.py` (projection, shapes), `cartogram.py` (stretching), `layout.py` (filling, matching). Exports `layout.json` and `layout.bin`; per-step movement in `data/layout-report.txt`.

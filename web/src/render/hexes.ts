@@ -5,6 +5,7 @@ import { moves, type Hex as Stand } from '../model/moves.ts';
 import type { Places } from '../model/outlines.ts';
 import type { Step } from '../model/steps.ts';
 import { crowd, crowdUniforms } from './crowd.ts';
+import { facing, globeUniforms, lying } from './globe.ts';
 import { continentColour, countryColour, GROUND, INK } from './palette.ts';
 
 const HEXAGON = 0;
@@ -12,6 +13,7 @@ const RIM = 1;
 const BACKING = 2;
 
 const vertexShader = /* glsl */ `
+  ${lying}
   attribute vec4 aMove;    // from x, y, to x, y
   attribute vec4 aState;   // from size, to size, from outline, to outline
   attribute vec4 aLook;    // colour, country
@@ -90,11 +92,12 @@ const vertexShader = /* glsl */ `
     for (int i = 0; i < 3; i++) if (distance(aMove.zw, uOwn[i]) < 0.1) vWho.y = 1.0;
     #endif
     vEdge = 1.0 - clamp(2.0 * pixel, 0.07, 0.3);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(centre + position.xy * size, 0.0, 1.0);
+    gl_Position = lay(centre + position.xy * size);
   }
 `;
 
 const fragmentShader = /* glsl */ `
+  ${facing}
   uniform vec3 uGround;
   uniform vec3 uInk;
   uniform float uStrength;
@@ -115,7 +118,7 @@ const fragmentShader = /* glsl */ `
     #ifdef CROWD
     if (uPeople > 0.0 && vAt.y <= vLevel) colour = withPeople(vColour, vLevel);
     #endif
-    gl_FragColor = vec4(mix(uGround, colour, uStrength), 1.0);
+    gl_FragColor = vec4(mix(uGround, shaded(colour), uStrength), 1.0);
   }
 `;
 
@@ -192,6 +195,7 @@ export class HexField {
     this.goal = earth ? attribute('aGoal', 4) : null;
     this.goalSize = earth ? attribute('aGoalSize', 2) : null;
     this.uniforms = {
+      ...globeUniforms,
       uT: { value: 0 },
       uPixel: { value: 1 },
       uFocus: { value: this.focusTexture },

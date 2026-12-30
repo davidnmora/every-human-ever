@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Layout } from '../../model/data.ts';
 import { countryAt, layOver, mainland, parseOutlines, phases, Places, type Outline } from '../../model/outlines.ts';
 import type { Box, Step } from '../../model/steps.ts';
+import { globe } from '../../render/globe.ts';
 import type { HexField } from '../../render/hexes.ts';
 import { Outlines } from '../../render/outlines.ts';
 
@@ -61,8 +62,10 @@ export class Earth {
     const { uPlace, uPhase } = this.field.uniforms;
     const { travel, close, fill, sink } = phases(this.morph);
     uPhase.value.set(travel, close, fill, sink);
-    if (!this.group.visible) return;
-    uPlace.value.set(...layOver(this.land, box, aspect));
+    if (!this.places) return;
+    const [x, y, scale] = layOver(this.land, box, aspect);
+    uPlace.value.set(x, y, scale);
+    [globe.origin, globe.radius] = [[x, y], scale];
   }
 
   setTop(from: Step, to: Step, t: number) {

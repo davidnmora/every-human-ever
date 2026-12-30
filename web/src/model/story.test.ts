@@ -115,7 +115,7 @@ test('the neighbours who show how lines merge are nine, live apart, and add up t
   // The dates in the words come from the people themselves, those here from the lines.
   assert.ok(Math.abs(meetingOf(lines, three[0], three[1]) - born(meeting(hers, rosas))) < 100);
   const all = [...three, ...near];
-  const strokes = strokesOf(lines, all, 3, spot);
+  const strokes = strokesOf(lines, all, 3, spot, () => null);
   const top = strokes.reduce((a, b) => (b.b[1] < a.b[1] ? b : a));
   const oldest = Math.min(...all.slice(1).map((l) => meetingOf(lines, three[0], l)));
   assert.ok(all.every((l) => follow(lines, l, oldest) === follow(lines, three[0], oldest)));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MAP_YEAR } from '../model/places.ts';
+import { behind, curl, globeUniforms } from './globe.ts';
 import { GROUND, INK } from './palette.ts';
 
 /** Where a drawing stands in the scene: years become heights, going up into the past. */
@@ -31,6 +32,9 @@ export type Frame = {
   vague?: number;
   /** How far the pieces that are not marked fade behind those that are, 0 to 1. */
   single?: number;
+  /** How much of the globe's bend it follows, 0 to 1 (1 if not given), and how far it is moved after that, in scene units. */
+  curl?: number;
+  shift?: [number, number, number];
 };
 
 /** Years ago until which lines are clear, and from which on they are as vague as they get. */
@@ -39,7 +43,15 @@ const [CLEAR, VAGUEST] = [500, 60_000];
 /** The same as in the shader below. */
 export const vagueness = (year: number) => Math.min(1, Math.log(Math.max(1, (MAP_YEAR - year) / CLEAR)) / Math.log(VAGUEST / CLEAR));
 
+/** How round the map is while lines change over to the way they take on a globe. */
+export const REROUTE = [0.35, 0.9] as const;
+
 export const place = /* glsl */ `
+  ${curl}
+  uniform vec4 uSheet;
+  uniform float uCurl;
+  uniform vec3 uShift;
+  ${behind}
   uniform vec2 uCentre;
   uniform float uScale;
   uniform vec2 uYears;    // year at height 0, height of a year
@@ -57,10 +69,25 @@ export const place = /* glsl */ `
   }
   vec3 stand(vec3 at) {
     float height = uBend == 0.0 ? uYears.x - at.y : up(at.y) - uYears.x;
-    return vec3((at.x - uCentre.x) * uScale, height * uYears.y, (at.z - uCentre.y) * uScale);
+    vec3 spot = vec3((at.x - uCentre.x) * uScale, height * uYears.y, (at.z - uCentre.y) * uScale);
+    float bent = uGlobe.w * uCurl;
+    if (bent > 0.0) {
+      vec3 up2;
+      vec3 there = curl(vec3(uSheet.xy + vec2(spot.x, -spot.z) / uSheet.z, (spot.y - uSheet.w) / uSheet.z), bent, up2);
+      spot = vec3((there.x - uSheet.x) * uSheet.z, uSheet.w + there.z * uSheet.z, (uSheet.y - there.y) * uSheet.z);
+    }
+    return spot + uShift;
+  }
+  /** The middle of the globe, as seen by the camera, and which way is up from there. */
+  vec3 globeMiddle() {
+    vec2 top = (uSummit.xy - uSheet.xy) * uSheet.z;
+    return (viewMatrix * vec4(top.x, uSheet.w - uGlobe.z * uSheet.z / max(uGlobe.w, 0.001), -top.y, 1.0)).xyz;
   }
 `;
 export const uniforms = () => ({
+  ...globeUniforms,
+  uCurl: { value: 1 },
+  uShift: { value: new THREE.Vector3() },
   uCentre: { value: new THREE.Vector2() },
   uScale: { value: 1 },
   uYears: { value: new THREE.Vector2() },
@@ -82,6 +109,8 @@ export const uniforms = () => ({
 
 export function apply(mesh: THREE.Mesh, frame: Frame) {
   const { uniforms: u } = mesh.material as THREE.ShaderMaterial;
+  u.uCurl.value = frame.curl ?? 1;
+  u.uShift.value.set(...(frame.shift ?? [0, 0, 0]));
   u.uCentre.value.set(...frame.centre);
   u.uScale.value = frame.scale;
   u.uYears.value.set(frame.year, frame.tall);
@@ -100,7 +129,7 @@ export function apply(mesh: THREE.Mesh, frame: Frame) {
 }
 
 /** One piece of a line: x, year, depth, width at both ends, and its colour. */
-export type Stroke = { a: [number, number, number, number]; b: [number, number, number, number]; colour: THREE.Color; marked?: boolean; /** How vague it is, 0 to 1, where that cannot be told from its years. */ faint?: number };
+export type Stroke = { a: [number, number, number, number]; b: [number, number, number, number]; colour: THREE.Color; marked?: boolean; /** How vague it is, 0 to 1, where that cannot be told from its years. */ faint?: number; /** Where its ends are on a globe instead, as x and y in the projection, if not where they are on the flat map. */ over?: [[number, number] | null, [number, number] | null] };
 
 /** Many straight pieces of line, with round ends so that they join up. */
 export class Strokes {
@@ -129,6 +158,7 @@ export class Strokes {
         attribute vec3 aColour;
         attribute float aMark;
         attribute float aFaint;
+        attribute vec4 aOver;    // the ends on a globe, or far away for none
         uniform float uUntil;
         uniform float uSingle;
         uniform float uSince;
@@ -140,9 +170,17 @@ export class Strokes {
         varying vec3 vAt;       // along in radii, across, length in radii
         varying float vUp;
         varying float vSolid;
+        varying vec3 vSeen;
+        flat varying vec3 vMiddle;
+        flat varying vec3 vUpward;
+        vec3 rerouted(vec3 at, vec2 over) {
+          if (over.x > 99.0) return at;
+          vec2 there = uGlobe.xy + uGlobe.z * over;
+          return vec3(mix(at.xz, vec2(there.x, -there.y), smoothstep(${REROUTE[0].toFixed(2)}, ${REROUTE[1].toFixed(2)}, uGlobe.w)), at.y).xzy;
+        }
         void main() {
-          vec4 a = viewMatrix * vec4(stand(aFrom.xyz), 1.0);
-          vec4 b = viewMatrix * vec4(stand(aTo.xyz), 1.0);
+          vec4 a = viewMatrix * vec4(stand(rerouted(aFrom.xyz, aOver.xy)), 1.0);
+          vec4 b = viewMatrix * vec4(stand(rerouted(aTo.xyz, aOver.zw)), 1.0);
           vec4 view = mix(a, b, position.x);
           float unit = uPixel * -view.z;
           float wanted = mix(aFrom.w, aTo.w, position.x) * uWidth;
@@ -158,6 +196,9 @@ export class Strokes {
           view.xy += (vec2(-flow.y, flow.x) * position.y + flow * position.z) * r;
           float far = length(b.xy / -b.z - a.xy / -a.z) * -view.z / r;
           vAt = vec3(position.x * far + position.z, position.y, far);
+          vSeen = view.xyz;
+          vMiddle = globeMiddle();
+          vUpward = viewMatrix[1].xyz;
           vUp = mix(up(aFrom.y), up(aTo.y), position.x) - up(uUntil);
           vDown = uSince > 1e8 ? 1.0 : mix(up(aFrom.y), up(aTo.y), position.x) - up(uSince);
           vColour = mix(aColour, vec3(0.95, 0.97, 0.96), uLit);
@@ -177,6 +218,12 @@ export class Strokes {
         }
       `,
       fragmentShader: /* glsl */ `
+        uniform vec4 uGlobe;
+        uniform vec4 uSheet;
+        varying vec3 vSeen;
+        flat varying vec3 vMiddle;
+        flat varying vec3 vUpward;
+        ${behind}
         uniform vec3 uGround;
         uniform float uStrength;
         varying vec3 vColour;
@@ -189,7 +236,7 @@ export class Strokes {
           if (vUp > 0.0 || vDown < 0.0) discard;
           float past = vAt.x < 0.0 ? vAt.x : max(0.0, vAt.x - vAt.z);
           float d = length(vec2(past, vAt.y));
-          if (d > 1.0) discard;
+          if (d > 1.0 || behindGlobe(vSeen, uGlobe.w, vMiddle, vUpward)) discard;
           vec3 colour = vColour${flat ? '' : ' * (0.86 + 0.2 * sqrt(1.0 - vAt.y * vAt.y) + 0.06 * vAt.y)'};
           float sure = (1.0 - 0.4 * vVague)${core ? '' : ' * mix(1.0, 1.0 - smoothstep(0.4, 1.0, abs(vAt.y)), 0.7 * vVague)'};
           gl_FragColor = vec4(mix(uGround, colour, uStrength * vSolid * sure${core ? ' * 0.16' : ''}), 1.0);
@@ -212,7 +259,10 @@ export class Strokes {
     const [from, to, colour] = [new Float32Array(strokes.length * 4), new Float32Array(strokes.length * 4), new Uint8Array(strokes.length * 3)];
     const marks = Uint8Array.from(strokes, (stroke) => Number(!!stroke.marked));
     const faint = Float32Array.from(strokes, (stroke) => stroke.faint ?? 0);
-    strokes.forEach(({ a, b, colour: c }, i) => {
+    const over = new Float32Array(strokes.length * 4).fill(1e3);
+    strokes.forEach(({ a, b, colour: c, over: other }, i) => {
+      if (other?.[0]) over.set(other[0], 4 * i);
+      if (other?.[1]) over.set(other[1], 4 * i + 2);
       from.set(a, 4 * i);
       to.set(b, 4 * i);
       colour.set([c.r * 255, c.g * 255, c.b * 255], 3 * i);
@@ -220,6 +270,7 @@ export class Strokes {
     geometry.dispose();
     geometry.setAttribute('aFrom', new THREE.InstancedBufferAttribute(from, 4));
     geometry.setAttribute('aTo', new THREE.InstancedBufferAttribute(to, 4));
+    geometry.setAttribute('aOver', new THREE.InstancedBufferAttribute(over, 4));
     geometry.setAttribute('aMark', new THREE.InstancedBufferAttribute(marks, 1));
     geometry.setAttribute('aFaint', new THREE.InstancedBufferAttribute(faint, 1));
     geometry.setAttribute('aColour', new THREE.InstancedBufferAttribute(colour, 3, true));

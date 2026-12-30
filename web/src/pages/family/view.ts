@@ -62,10 +62,10 @@ export function zoom(view: View, angles: Angles, by: number, px: number, py: num
   shift(view, angles, (px * left) / height, (-py * left) / height);
   view.away = to;
 }
-/** From level to nearly straight down. */
-export function turn(view: View, [, tilt]: Angles, by: number, up: number) {
+/** From level, or as low as given, to nearly straight down. */
+export function turn(view: View, [, tilt]: Angles, by: number, up: number, lowest = 0) {
   view.turn += by;
-  view.tilt = clamp(tilt + view.tilt + up, [0, 1.5]) - tilt;
+  view.tilt = clamp(tilt + view.tilt + up, [lowest, 1.5]) - tilt;
 }
 export function limit(view: View, bounds: Bounds) {
   view.x = clamp(view.x, bounds.x);

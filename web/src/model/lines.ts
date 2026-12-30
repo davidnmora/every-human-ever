@@ -1,4 +1,5 @@
 import { share } from './axis.ts';
+import { project, unproject } from './globe.ts';
 import type { Id } from './people.ts';
 
 /** lines.json and lines.bin: maternal lines from today to Eve. fathers.json and fathers.bin: the paternal lines of the same people. The format is described in data/FORMAT.md. */
@@ -95,11 +96,13 @@ export function northward(years: number[], n: number, spotAt: (n: number) => Arr
   if (year >= NORTH.from || year <= NORTH.to) return null;
   const [start, end] = [NORTH.from, NORTH.to].map((year) => spotAt(years.indexOf(year)));
   if (!start || !end || start[0] > -90 || end[0] < 0) return null;
-  const points = [start, ...NORTH.way, end];
-  // A curve through all of the points, as fast on the long pieces as on the short ones.
+  return through([start, ...NORTH.way, end], share(NORTH.from, NORTH.to, year));
+}
+
+/** Part of the way along a curve through all of the points, as fast on the long pieces as on the short ones. */
+function through(points: ArrayLike<number>[], t: number): [number, number] {
   const far = points.map((_, i) => (i ? Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]) : 0));
   for (let i = 1; i < far.length; i++) far[i] += far[i - 1];
-  const t = share(NORTH.from, NORTH.to, year);
   const gone = t * t * (3 - 2 * t) * far.at(-1)!;
   let i = 1;
   while (i < far.length - 1 && far[i] < gone) i++;
@@ -107,4 +110,19 @@ export function northward(years: number[], n: number, spotAt: (n: number) => Arr
   const [a, b, c, d] = [points[Math.max(0, i - 2)], points[i - 1], points[i], points[Math.min(points.length - 1, i + 1)]];
   return [0, 1].map((k) =>
     b[k] + 0.5 * u * (c[k] - a[k] + u * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + u * (3 * (b[k] - c[k]) + d[k] - a[k])))) as [number, number];
+}
+
+/** The same on a globe, where nothing is in the way: through Alaska, over the Bering Strait and into Siberia, as longitude and latitude in the projection. */
+const STRAIT = [[-2.75, 1.13], [-3.2, 1.15], [-3.9, 1.1]];
+/**
+ * Where a line is in year `n` on a globe, if `northward` takes it along the edge of the flat map, or else null: a place in the
+ * projection, past its western edge. `onMap` gives its places on the map, as for `northward`, and `toProjection` says where those are in the projection.
+ */
+export function overStrait(years: number[], n: number, onMap: (n: number) => ArrayLike<number>, toProjection: (spot: ArrayLike<number>) => [number, number]): [number, number] | null {
+  const year = years[n];
+  if (year >= NORTH.from || year <= NORTH.to) return null;
+  const [start, end] = [NORTH.from, NORTH.to].map((year) => onMap(years.indexOf(year)));
+  if (!start || !end || start[0] > -90 || end[0] < 0) return null;
+  const [from, to] = [unproject(...toProjection(start)), unproject(...toProjection(end))];
+  return project(...through([from, ...STRAIT, [to[0] - 2 * Math.PI, to[1]]], share(NORTH.from, NORTH.to, year)));
 }

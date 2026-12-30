@@ -155,7 +155,9 @@ dialog form button { padding: 9px 18px; background: var(--ink); color: var(--gro
   #controls { gap: 12px; }
   #play { width: 46px; height: 53px; }
   #timeline { height: 92px; }
-  #options { margin-left: 0; }
+  #options { margin-left: 0; column-gap: 10px; }
+  /* Without these names the choices fit in four rows, or the map would have to make room for a fifth. */
+  :is(#shape, #form) > span { display: none; }
   #about-open, .choice button { padding-block: 8px; }
   #reset { bottom: auto; top: 44px; }
   nav { font-size: 13px; }

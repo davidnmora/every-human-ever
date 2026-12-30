@@ -7,20 +7,22 @@ import { gunzip, load } from '../../model/data.ts';
 import type { DescentFile } from '../../model/descent.ts';
 import { people as words, yearLabel } from '../../model/format.ts';
 import { HEIGHT, peopleOn, SPACE } from '../../model/crowd.ts';
+import { curl, project, topAt, unproject } from '../../model/globe.ts';
 import { hexX, hexY, nearestHex } from '../../model/hexgrid.ts';
-import { lineYears, OTHERS, parseLines, type Lines, type LinesHead } from '../../model/lines.ts';
+import { lineYears, OTHERS, overStrait, parseLines, type Lines, type LinesHead } from '../../model/lines.ts';
 import { ADAM_SPOT } from '../../model/adam.ts';
 import { People, same, type Id, type PeopleFile } from '../../model/people.ts';
 import { inParts, layOver, mainland, parseOutlines, Places, type OutlinesFile } from '../../model/outlines.ts';
 import { MAP_YEAR } from '../../model/places.ts';
 import { buildSteps } from '../../model/steps.ts';
 import { build, cast, COUPLES, GENERATIONS } from '../../model/village.ts';
+import { globe, globeUniforms, roll, sea } from '../../render/globe.ts';
 import { HexField } from '../../render/hexes.ts';
 import { look } from '../../render/crowd.ts';
 import { Outlines } from '../../render/outlines.ts';
 import { continentColour, darken, DAY, GROUND, INK } from '../../render/palette.ts';
 import { Figures, OVER, TALL, UNDER, type Figure } from '../../render/figures.ts';
-import { Strokes, vagueness, type Frame, type Stroke } from '../../render/strokes.ts';
+import { REROUTE, Strokes, vagueness, type Frame, type Stroke } from '../../render/strokes.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
 import { follow as followed, neighbours, strokesOf } from './neighbours.ts';
 import { JOAO, PRIYANKA, ROSA } from './people.ts';
@@ -165,7 +167,9 @@ const earthly = new Places(layout, shapes);
 const lands = new Outlines(shapes, field);
 const face = new THREE.Group();
 face.rotation.x = -Math.PI / 2;
-face.add(field.mesh, lands.group);
+const seaStrength = { value: 0 };
+const ocean = sea(seaStrength);
+face.add(ocean, field.mesh, lands.group);
 const mapStep = layout.steps.indexOf(MAP_YEAR);
 lands.setTop(steps[mapStep].top, steps[mapStep].top, 0);
 const mapBox = steps[mapStep].box;
@@ -233,6 +237,10 @@ const hexagonOf = (id: Id): [number, number] | null => {
 
 const { uPlace, uPhase } = field.uniforms;
 const mainlands = mainland(shapes);
+/** From the map to the projection. The globe can only be laid out once, for lines are built only once; the size of the window hardly changes it. */
+const toProjection = (([x0, y0, scale]) => ({ 0: x, 1: y }: ArrayLike<number>): [number, number] => [(x - x0) / scale, (y - y0) / scale])(layOver(mainlands, mapBox, 1.4));
+/** See `overs`: kept, because three pictures need them. */
+const elsewheres = new WeakMap<Lines, ([number, number] | null)[]>();
 /** From the projection to the map of hexagons. */
 const onEarth = ([x, y]: [number, number]): [number, number] => [uPlace.value.x + uPlace.value.z * x, uPlace.value.y + uPlace.value.z * y];
 const boxOnEarth = ({ x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }) => {
@@ -276,8 +284,9 @@ function regionAt(lines: Lines, l: number, year: number): number {
 const spotOf = (l: number): [number, number] => [hexagons[lines.hexagon[l]].x, hexagons[lines.hexagon[l]].y];
 const threeLines = [PRIYANKA, ROSA, JOAO].map(lineOf);
 const nearby = neighbours(lines, threeLines, 3, spotOf);
-trio.set(strokesOf(lines, threeLines, 3, spotOf));
-few.set(strokesOf(lines, [...threeLines, ...nearby], 3, spotOf));
+const detourAt = (l: number, year: number) => overAt(lines, overs(lines), l, year);
+trio.set(strokesOf(lines, threeLines, 3, spotOf, detourAt));
+few.set(strokesOf(lines, [...threeLines, ...nearby], 3, spotOf, detourAt));
 let women = nearby.map(() => true);
 const idOf = (l: number): Id => ({ c: lines.c[l], k: lines.k[l], i: lines.i[l] });
 /** The part of the step in which the three lines get thicker; after it come the neighbours'. */
@@ -318,6 +327,26 @@ const inAmericas = (() => {
   return { all: all.length, left: all.length - stayed.length, founders: new Set(stayed.map((l) => follow(l, -15_000))).size };
 })();
 
+/** How far lines have changed over to the way they take on a globe. */
+const rerouted = () => smooth(REROUTE[0], REROUTE[1], globe.round);
+/** For each place of everyone's lines, the one on a globe if that is another. */
+function overs(lines: Lines): ([number, number] | null)[] {
+  const known = elsewheres.get(lines);
+  if (known) return known;
+  const years = Array.from(lines.years);
+  const found: ([number, number] | null)[] = new Array(lines.x.length).fill(null);
+  for (let l = 0; l < lines.count; l++) {
+    for (let s = 0; s < lines.first[l + 1] - lines.first[l]; s++) {
+      found[lines.first[l] + s] = overStrait(years, s, (n) => {
+        const at = lines.first[followed(lines, l, years[n])] + n;
+        return [lines.x[at], lines.y[at]];
+      }, toProjection);
+    }
+  }
+  elsewheres.set(lines, found);
+  return found;
+}
+
 /** Everyone's lines as strokes, and how many have come together in each. They never change, so they are built once. */
 function strokesOfAll(lines: Lines): { strokes: Stroke[]; weight: Float64Array } {
   const weight = new Float64Array(lines.count).fill(1);
@@ -335,6 +364,7 @@ function strokesOfAll(lines: Lines): { strokes: Stroke[]; weight: Float64Array }
     const t = next > at ? share(lines.years[s], lines.years[s + 1], year) : 0;
     return [lerp(lines.x[at], lines.x[next], t), lerp(lines.y[at], lines.y[next], t)];
   };
+  const elsewhere = overs(lines);
   const strokes: Stroke[] = [];
   const hexes = layout.at[mapStep];
   for (let l = 0; l < lines.count; l++) {
@@ -345,24 +375,38 @@ function strokesOfAll(lines: Lines): { strokes: Stroke[]; weight: Float64Array }
     const h = lines.hexagon[l];
     let [x, y, year] = [hexX(hexes.q[h], hexes.r[h]), hexY(hexes.r[h]), lines.years[0]];
     let first = false;
-    const go = (nx: number, ny: number, until: number, region: number) => {
+    let over: [number, number] | null = null;
+    const go = (nx: number, ny: number, until: number, region: number, next: [number, number] | null) => {
       // What the steps about the Americas point out: life there, the crossings of the last centuries, and the way back to Asia.
       first ||= until < -5000 && isAmerican(region);
       const marked = isAmerican(region) || (until >= 1500 && isAmerican(lines.c[l])) || (until < -12_000 && first);
       const before = Math.sqrt(carried);
       while (j < joining.length && lines.joins[joining[j]] >= until) carried += weight[joining[j++]];
-      strokes.push({ a: [x, year, -y, before], b: [nx, until, -ny, Math.sqrt(carried)], colour: colourOf(region), marked });
+      strokes.push({ a: [x, year, -y, before], b: [nx, until, -ny, Math.sqrt(carried)], colour: colourOf(region), marked, over: over || next ? [over, next] : undefined });
+      over = next;
       [x, y, year] = [nx, ny, until];
     };
     const n = lines.first[l + 1] - lines.first[l];
     // What is only a sketch is drawn apart.
     const sketch = lines.sketch ?? -Infinity;
-    for (let s = 1; s < n && lines.years[s] >= sketch; s++) go(lines.x[lines.first[l] + s], lines.y[lines.first[l] + s], lines.years[s], lines.region[lines.first[l] + s]);
+    for (let s = 1; s < n && lines.years[s] >= sketch; s++) go(lines.x[lines.first[l] + s], lines.y[lines.first[l] + s], lines.years[s], lines.region[lines.first[l] + s], elsewhere[lines.first[l] + s]);
     if (lines.joins[l] < sketch) continue;
     const end = l ? placeAt(lines.into[l], lines.joins[l]) : ([x, y] as [number, number]);
-    go(...end, lines.joins[l], lines.region[lines.first[l] + n - 1]);
+    // Where it joins another on the way, that one is somewhere between two of its places, too.
+    const there = l ? overAt(lines, elsewhere, lines.into[l], lines.joins[l]) : null;
+    go(...end, lines.joins[l], lines.region[lines.first[l] + n - 1], there);
   }
   return { strokes, weight };
+}
+/** The place on a globe of a line in a year between two of its places, or null if that is the one on the map. */
+function overAt(lines: Lines, elsewhere: ([number, number] | null)[], l: number, year: number): [number, number] | null {
+  let s = 0;
+  const n = lines.first[l + 1] - lines.first[l];
+  while (s < n - 1 && lines.years[s + 1] >= year) s++;
+  const at = lines.first[l] + s;
+  const next = Math.min(at + 1, lines.first[l] + n - 1);
+  const spot = (at: number): [number, number] => [lines.x[at], lines.y[at]];
+  return between(spot(at), spot(next), elsewhere[at], elsewhere[next], next > at ? share(lines.years[s], lines.years[s + 1], year) : 0);
 }
 // ---- Other possible histories: the same rules, drawn again ----
 
@@ -695,6 +739,28 @@ function yearsOf(line: Someone[]): number[] {
   return years;
 }
 
+/** The places of someone's line on a globe, where they are others. */
+const detours = new WeakMap<[number, number][], ([number, number] | null)[]>();
+function detourOf(line: Someone[], places: [number, number][]): ([number, number] | null)[] {
+  let found = detours.get(places);
+  if (!found) {
+    const years = yearsOf(line);
+    detours.set(places, (found = places.map((_, n) => overStrait(years, n, (n) => places[n], toProjection))));
+  }
+  return found;
+}
+/** Between two places, one or both of which are others on a globe. */
+function between(a: [number, number], b: [number, number], overA: [number, number] | null, overB: [number, number] | null, t: number): [number, number] | null {
+  if (!overA && !overB) return null;
+  // Past the western edge of the projection, where the way over the strait leads.
+  const west = (p: [number, number]): [number, number] => {
+    const [lon, lat] = unproject(...toProjection(p));
+    return lon > 0 ? project(lon - 2 * Math.PI, lat) : project(lon, lat);
+  };
+  const [from, to] = [overA ?? west(a), overB ?? west(b)];
+  return [lerp(from[0], to[0], t), lerp(from[1], to[1], t)];
+}
+
 /** A maternal line as it runs over the map, up to someone on it. */
 function routeOf(line: Someone[], places: [number, number][], until: number): Stroke[] {
   const strokes: Stroke[] = [];
@@ -702,14 +768,19 @@ function routeOf(line: Someone[], places: [number, number][], until: number): St
   // In the story lines start on their hexagon, today.
   if (story) strokes.push({ a: [places[0][0], MAP_YEAR, -places[0][1], 1], b: [places[0][0], line[0].born, -places[0][1], 1], colour: INK });
   const years = yearsOf(line);
+  const detour = detourOf(line, places);
   let [x, y, year] = [...places[0], line[0].born];
+  let over: [number, number] | null = null;
   for (let s = 1; year > end; s++) {
     const at = years[s] ?? end;
-    const [nx, ny] = places[Math.min(s, places.length - 1)];
+    const last = Math.min(s, places.length - 1);
+    const [nx, ny] = places[last];
     const t = at < end ? share(year, at, end) : 1;
     const next: [number, number, number] = [lerp(x, nx, t), lerp(y, ny, t), Math.max(at, end)];
-    strokes.push({ a: [x, year, -y, 1], b: [next[0], next[2], -next[1], 1], colour: INK });
+    const there = t < 1 ? between(places[s - 1], [nx, ny], detour[s - 1], detour[last], t) : detour[last];
+    strokes.push({ a: [x, year, -y, 1], b: [next[0], next[2], -next[1], 1], colour: INK, over: over || there ? [over, there] : undefined });
     [x, y, year] = next;
+    over = there;
   }
   return strokes;
 }
@@ -729,7 +800,8 @@ function onRoute(line: Someone[], places: [number, number][], year: number): [nu
   }
   const next = Math.min(low + 1, places.length - 1, years.length - 1);
   const t = next > low ? clamp(share(years[low], years[next], year), 0, 1) : 0;
-  return [lerp(places[low][0], places[next][0], t), lerp(places[low][1], places[next][1], t)];
+  const detour = detourOf(line, places);
+  return placeNow([lerp(places[low][0], places[next][0], t), lerp(places[low][1], places[next][1], t)], between(places[low], places[next], detour[low], detour[next], t));
 }
 
 // ---- Drawing ----
@@ -797,9 +869,13 @@ function place() {
   // In the story the reader keeps looking at the same place while the picture goes on to its end.
   if (view && !returning && story && before) views.keep(view, before, pose, was, base);
   const { x, y, z, away, turn, tilt } = view ?? views.home();
-  const [a, b] = [base[0] + turn, base[1] + tilt];
-  const distance = (away * innerHeight) / room.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
-  target.set(x, 0.5 + y, z);
+  const { from, further, turned, tilted, aside } = shape(x, z, away);
+  const round = globe.round;
+  // Only a globe can be seen from below.
+  const [a, b] = [base[0] + turned + turn, Math.max(-1.5 * round, Math.min(1.5, base[1] + tilted + tilt))];
+  fitted = further;
+  const distance = (away * further * innerHeight) / room.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  target.set(x + aside[0], from + y, z + aside[1]);
   camera.position.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)).multiplyScalar(distance).add(target);
   camera.lookAt(target);
   [camera.near, camera.far] = [distance * 0.04, Math.max(40, distance * 20)];
@@ -808,6 +884,107 @@ function place() {
   );
   camera.updateMatrixWorld();
 }
+// ---- The globe ----
+
+/** Seconds from the flat map to the globe. */
+const ROLL = 2.2;
+/** How far the map has rolled up, at an even pace, and whether it should be a globe. */
+let rolled = 0;
+let wantsGlobe = false;
+/** How much further away the camera is than for the flat map. */
+let fitted = 1;
+/** Lines stand out on all sides of the globe, so they are shorter than on the flat map: otherwise it would be tiny among them. */
+const RISE = 0.45;
+function rollOn(dt: number): boolean {
+  const goal = Number(wantsGlobe);
+  if (rolled === goal) return false;
+  rolled = rolled < goal ? Math.min(goal, rolled + dt / ROLL) : Math.max(goal, rolled - dt / ROLL);
+  return true;
+}
+/**
+ * Rolls up the map around the place in the middle of the picture, which stays where it is with all that stands on it. So each
+ * picture of the story works on the globe, too. Close to the ground, and high above it, the Earth is flat. Returns the height the
+ * camera looks at, how much further away it is, and how it is turned, so that the globe fits in the picture.
+ */
+function shape(x: number, z: number, away: number) {
+  const { map, centre } = pose;
+  const today = heightOf(MAP_YEAR);
+  [globe.origin[0], globe.origin[1], globe.radius] = layOver(mainlands, mapBox, room.width / room.height);
+  const radius = globe.radius * map;
+  // The family tree stands on the map where its first person lives; it does not roll along with the reader.
+  const alone = smooth(0, 0.2, pose.family);
+  const look = Math.max(away, Math.abs(0.5 - today + (view?.y ?? 0)) - 0.5);
+  const near = smooth(Math.log(2.5), Math.log(7), Math.log(radius / look));
+  const high = smooth(0.6, 1.4, -today);
+  const ground = Math.max(pose.face, pose.world, story ? shot.men : 0, pose.line * (1 - pose.family));
+  globe.round = smooth(0, 1, rolled) * (1 - near) * (1 - high) * smooth(0, 0.2, ground);
+  if (globe.round < 0.002) globe.round = 0;
+  globe.rise = RISE;
+  // Rolled towards someone's home, the place on top is another one, and the camera goes there.
+  const { x: homeX, y: homeY } = homeNow();
+  const pull = story ? shot.pull * globe.round : 0;
+  const aside: [number, number] = [pull * (homeX - centre[0]) * map, -pull * (homeY - centre[1]) * map];
+  topAt(globe, centre[0] + ((1 - alone) * x + aside[0]) / map, centre[1] - ((1 - alone) * z + aside[1]) / map);
+  roll();
+  globeUniforms.uSheet.value.set(...centre, map, today);
+  if (!globe.round) return { from: 0.5, further: 1, turned: 0, tilted: 0, aside };
+
+  // The sizes before the reader came closer, which is part of the picture when the story goes on from there.
+  const gone = story ? shot.away : 1;
+  const tallest = (year: number) => heightAt(clamp(year, eve.born - 9000, MAP_YEAR), pose.bend) * pose.tall * gone;
+  const lines = RISE * Math.max(
+    pose.world * tallest(pose.cursor), pose.line * (1 - alone) * tallest(pose.tip), story ? shot.men * tallest(shot.menTo) : 0,
+    story ? Math.max(Math.min(1, shot.first), eveAlone()) * tallest(eve.born) : 0,
+  );
+  const whole = radius * gone;
+  const tree = smooth(0, 0.2, lines);
+  // A picture of one country, and the family tree, are not about the whole globe.
+  const all = globe.round * (1 - alone) * (1 - smooth(Math.log(0.7), Math.log(1.6), Math.log(whole)));
+  const [tall, wide] = [whole + 0.8 * lines, whole + 0.75 * lines];
+  const fit = Math.max(tall / 0.46, wide / (0.46 * (room.width / room.height)));
+  return {
+    from: lerp(0.5, today + (0.2 * lines - whole) / gone, all),
+    further: fit ** all, turned: (0.5 * tree + (story ? shot.around : 0)) * all, tilted: (0.3 * tree - (story ? 0.26 * shot.around : 0)) * all, aside,
+  };
+}
+/** Where something in the scene is once the map is rolled up. `part` is how much of that it follows. */
+function rolledUp(x: number, y: number, z: number, part = 1): [number, number, number] {
+  if (!globe.round || !part) return [x, y, z];
+  const { map, centre } = pose;
+  const today = heightOf(MAP_YEAR);
+  const { at } = curl(globe, [centre[0] + x / map, centre[1] - z / map, (y - today) / map], globe.round * part);
+  return [(at[0] - centre[0]) * map, today + at[2] * map, (centre[1] - at[1]) * map];
+}
+/** What is flat itself, like a family tree, moves with the place on which it stands. */
+function carried(x: number, y: number, z: number): [number, number, number] {
+  const [a, b, c] = rolledUp(x, y, z);
+  return [a - x, b - y, c - z];
+}
+const carriedAt = ([x, y]: [number, number], year: number) => carried((x - pose.centre[0]) * pose.map, heightOf(year), -(y - pose.centre[1]) * pose.map);
+const chartCarried = () => (globe.round ? carried(chartAt()[0], heightOf(MAP_YEAR), chartAt()[1]) : ([0, 0, 0] as [number, number, number]));
+/** A place on a line as it is now: on the globe some take another way. */
+function placeNow([x, y]: [number, number], over: [number, number] | null): [number, number] {
+  const t = over ? rerouted() : 0;
+  if (!t) return [x, y];
+  return [lerp(x, globe.origin[0] + over![0] * globe.radius, t), lerp(y, globe.origin[1] + over![1] * globe.radius, t)];
+}
+/** How much of the bend the line of the person in the middle follows: none where it is part of their family tree. */
+const ownPart = () => 1 - smooth(0, 0.2, pose.family);
+/** Whether the globe hides a place in the scene. */
+const ball = new THREE.Vector3();
+const ray = new THREE.Vector3();
+function isBehind(x: number, y: number, z: number): boolean {
+  if (globe.round < 0.98) return false;
+  const { map, centre } = pose;
+  const radius = (globe.radius * map) / globe.round;
+  ball.set((globe.top[0] - centre[0]) * map, heightOf(MAP_YEAR) - radius, (centre[1] - globe.top[1]) * map).sub(camera.position);
+  ray.set(x, y, z).sub(camera.position);
+  const far = ray.length();
+  const along = ray.divideScalar(far).dot(ball);
+  const under = along ** 2 - ball.lengthSq() + (0.985 * radius) ** 2;
+  return under > 0 && along - Math.sqrt(under) > 0 && along - Math.sqrt(under) < far;
+}
+
 function storyPose(): [number, number] {
   shot = currentShot();
   const { foot, bend, map, x, y, away } = shot;
@@ -856,7 +1033,13 @@ function freePose(): [number, number] {
   return [0.12 * wide, 0.36 * wide];
 }
 const point = new THREE.Vector3();
-function toScreen(x: number, y: number, z: number): [number, number] {
+function toScreen(x: number, y: number, z: number, part = 1): [number, number] {
+  const at = rolledUp(x, y, z, part);
+  if (part && isBehind(...at)) return [-1e5, -1e5];
+  return seen(...at);
+}
+/** The same for a place that does not follow the globe, or already has. */
+function seen(x: number, y: number, z: number): [number, number] {
   point.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
   // Behind the camera, once the reader has moved it.
   if (point.z > -camera.near) return [-1e5, -1e5];
@@ -874,7 +1057,10 @@ function chartAt(): [number, number] {
   const { x, y } = homeNow();
   return story ? [(x - pose.centre[0]) * pose.map, -(y - pose.centre[1]) * pose.map] : [0, 0];
 }
-const chartSpot = (x: number, year: number) => toScreen(chartAt()[0] + x * pose.chart, heightOf(year), chartAt()[1]);
+const chartSpot = (x: number, year: number) => {
+  const [dx, dy, dz] = chartCarried();
+  return seen(chartAt()[0] + x * pose.chart + dx, heightOf(year) + dy, chartAt()[1] + dz);
+};
 const mapSpot = ([x, y]: [number, number], year: number) =>
   toScreen((x - pose.centre[0]) * pose.map, heightOf(year), -(y - pose.centre[1]) * pose.map);
 
@@ -896,6 +1082,15 @@ function onLine(i: number): [number, number, number] {
     (1 - free) * baseZ - free * (y - pose.centre[1]) * pose.map,
   ];
 }
+/** The same, on the screen. */
+const onLineSeen = (i: number) => {
+  const [x, y, z] = onLine(i);
+  const part = ownPart();
+  const [dx, dy, dz] = lineCarried();
+  return part === 1 ? toScreen(x, y, z) : seen(...(rolledUp(x, y, z, part).map((v, k) => v + [dx, dy, dz][k]) as [number, number, number]));
+};
+/** As far as the line belongs to the family tree, it goes where that goes. */
+const lineCarried = () => chartCarried().map((v) => v * (1 - ownPart())) as [number, number, number];
 /** The line up to a mother. Built for every picture, because it goes from the chart to the map. */
 function drawLine(until: number, frame: Frame) {
   const strokes: Stroke[] = [];
@@ -910,8 +1105,11 @@ function drawLine(until: number, frame: Frame) {
     from = to;
   }
   own.set(strokes);
-  own.frame({ ...frame, lit: night, centre: [0, 0], scale: 1, year: 0, tall: 1, bend: 0 });
+  own.frame({ ...frame, lit: night, centre: [0, 0], scale: 1, year: 0, tall: 1, bend: 0, curl: ownPart(), shift: lineCarried() });
 }
+
+/** Before the climb Eve is shown far above the map, on her own: how much of her. */
+const eveAlone = () => (story && story.at <= PARENTS ? smooth(930, 1080, pose.span) * shot.ring : 0);
 
 /** Where the climb is, as a place in the line. */
 function reached(): number {
@@ -933,7 +1131,7 @@ const lineWidth = () => ((story ? 0.013 : 0.021) / Math.sqrt(lines.count)) * Mat
 function draw() {
   place();
   nightfall(story ? shot.night : 0);
-  const { span, tall, foot, bend, chart: across, map, centre } = pose;
+  const { tall, foot, bend, chart: across, map, centre } = pose;
   const pixel = (2 * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight;
   // Coming closer spreads things apart, so lines and people grow less than the distances between them.
   // Where the reader had gone before this step is part of the shot; see `taken`.
@@ -943,7 +1141,7 @@ function draw() {
     centre: [centre[0], -centre[1]], scale: map, year: foot, tall, bend, pixel, strength, width: width * thick, least, ...more,
   });
   const [baseX, baseZ] = chartAt();
-  const flat = { centre: [-baseX / across, -baseZ / across] as [number, number], scale: across };
+  const flat = { centre: [-baseX / across, -baseZ / across] as [number, number], scale: across, curl: 0, shift: chartCarried() };
   // Eve's line is as thick as a trunk; a single one is a hair.
   world.frame(frame(pose.world * fresh * (!story && (other || climb !== null) ? 0.75 : 1), lineWidth(), 0.5, { until: telling && pose.cursor <= eve.born ? undefined : pose.cursor, since: story ? shot.since : undefined, single: pose.single, vague: 1 }));
   const line = family?.line;
@@ -966,7 +1164,9 @@ function draw() {
     part.frame(frame(pose.family, (across / doubling) * swell * grown, 0.7, { ...flat, until, most: LARGEST }));
   }
 
-  face.visible = pose.face > 0.01 && heightOf(MAP_YEAR) > -0.4;
+  face.visible = pose.face > 0.01 && (heightOf(MAP_YEAR) > -0.4 || globe.round > 0);
+  ocean.visible = globe.round > 0;
+  seaStrength.value = pose.face;
   if (face.visible) {
     face.scale.setScalar(map);
     face.position.set(-centre[0] * map, heightOf(MAP_YEAR), centre[1] * map);
@@ -1038,7 +1238,7 @@ function draw() {
     }
   }
   // Before the climb Eve is a figure far above the map, with nothing that leads to her.
-  const alone = story && story.at <= PARENTS ? smooth(930, 1080, span) * shot.ring : 0;
+  const alone = eveAlone();
   if (alone > 0 && family?.toEve) {
     special.length = 0;
     const [x, y] = evePlace();
@@ -1049,7 +1249,7 @@ function draw() {
     special.splice(0, special.length, ...(!story || story.at === CLIMBING ? [{ at: [place[0], born, -place[1]] as [number, number, number], colour: colourOf(c), female: true, size: 1.2 }] : []));
   }
   marks.set(special);
-  marks.frame(frame(Math.max(pose.line, alone), MARKED / room.height, 6));
+  marks.frame(frame(Math.max(pose.line, alone), MARKED / room.height, 6, { curl: ownPart(), shift: lineCarried() }));
   drawThree(frame, (across / doubling) * swell * grown);
   renderer.render(scene, camera);
   $('#to-view').hidden = !view || returning;
@@ -1065,7 +1265,7 @@ function drawPeople() {
   const [q, r] = nearestHex(...spot);
   const shown = story ? [family?.places[0], pose.pair > 0.01 && rosa?.places[0], pose.third > 0.01 && joao?.places[0]].flatMap((p) => (p ? [p] : [])) : [];
   look(field.uniforms, camera, [canvas.width, canvas.height, renderer.getPixelRatio()], target, spot, heightOf(MAP_YEAR), map, [hexX(q, r), hexY(r)], shown);
-  field.uniforms.uPeople.value = 1 - smooth(0, 0.1, pose.earth);
+  field.uniforms.uPeople.value = (1 - smooth(0, 0.1, pose.earth)) * (1 - smooth(0, 0.03, globe.round));
 }
 /** Height of a person on the map, in scene units. */
 const lifeSize = () => HEIGHT * SPACE * pose.map;
@@ -1105,7 +1305,7 @@ function drawThree(frame: (strength: number, width: number, least: number, more?
   }
   three.set(list);
   const largest = ((lifeSize() / TALL) * room.height * 2) / (view?.away ?? 1);
-  three.frame(frame(1, 1, 3, { centre: [0, 0], scale: 1, year: 0, tall: 1, bend: 0, most: Math.max(LARGEST, largest) }));
+  three.frame(frame(1, 1, 3, { centre: [0, 0], scale: 1, year: 0, tall: 1, bend: 0, most: Math.max(LARGEST, largest), curl: ownPart(), shift: lineCarried() }));
 }
 
 /** A picture made for one step, with the height of the page as its unit, stands in the scene where that step is taken. */
@@ -1113,14 +1313,15 @@ function framed(from: Camera | null, pixel: number): Omit<Frame, 'strength' | 'w
   if (!from) return { centre: [0, 0], scale: 1, year: 0, tall: 1, pixel };
   const scale = from.span * pose.tall;
   return {
+    curl: 0, shift: carried((from.x - pose.centre[0]) * pose.map, (from.foot - pose.foot) * pose.tall, -(from.y - pose.centre[1]) * pose.map),
     centre: [-((from.x - pose.centre[0]) * pose.map) / scale, ((from.y - pose.centre[1]) * pose.map) / scale], scale,
     year: (from.foot - pose.foot) / from.span, tall: scale, pixel,
   };
 }
 /** A place in such a picture, on the screen. */
 function framedSpot(from: Camera, x: number, y: number): [number, number] {
-  const { centre, scale, year } = framed(from, 0);
-  return toScreen((x - centre[0]) * scale, (year + y) * scale, -centre[1] * scale);
+  const { centre, scale, year, shift = [0, 0, 0] } = framed(from, 0);
+  return seen((x - centre[0]) * scale + shift[0], (year + y) * scale + shift[1], -centre[1] * scale + shift[2]);
 }
 
 /** Where Eve lived, on the map. */
@@ -1232,7 +1433,7 @@ function drawCouple(frame: (strength: number, width: number, least: number, more
   const strength = story && shot.couple > 0 ? shot.couple * (1 - smooth(Math.log(0.4), Math.log(10), Math.log(pose.span))) : 0;
   const [x, y] = ADAM_PLACE;
   const { chart } = pose;
-  const place = { ...closeTo(ADAM_BORN.dot), centre: [-((x - pose.centre[0]) * pose.map) / chart, ((y - pose.centre[1]) * pose.map) / chart] as [number, number], scale: chart };
+  const place = { ...closeTo(ADAM_BORN.dot), curl: 0, shift: carriedAt(ADAM_PLACE, ADAM_BORN.dot), centre: [-((x - pose.centre[0]) * pose.map) / chart, ((y - pose.centre[1]) * pose.map) / chart] as [number, number], scale: chart };
   coupleLinks.frame(frame(strength, 1 / room.height, 1, place));
   coupleSons.frame(frame(strength, 1 / room.height, 1, place));
   coupleDots.frame(frame(strength, 1 / room.height, 3, place));
@@ -1269,7 +1470,7 @@ function drawEve(frame: (strength: number, width: number, least: number, more?: 
   }
   const [x, y] = evePlace();
   const { chart } = pose;
-  const place = { ...closeTo(eve.born), centre: [-((x - pose.centre[0]) * pose.map) / chart, ((y - pose.centre[1]) * pose.map) / chart] as [number, number], scale: chart };
+  const place = { ...closeTo(eve.born), curl: 0, shift: carriedAt([x, y], eve.born), centre: [-((x - pose.centre[0]) * pose.map) / chart, ((y - pose.centre[1]) * pose.map) / chart] as [number, number], scale: chart };
   const shown = eveFamily ? strength : 0;
   eveLinks.frame(frame(shown, 1 / room.height, 1, place));
   eveDots.frame(frame(shown, 1 / room.height, 3, place));
@@ -1482,7 +1683,7 @@ function write() {
   }
   if (pose.world > 0.5 || climb !== null) {
     const mark = (i: number, title: string, below: string) => {
-      const [px, py] = toScreen(...onLine(i));
+      const [px, py] = onLineSeen(i);
       // Beside the mark if the heading is in the way.
       if (py - 58 < room.top) name(px + 78, py - 22, title, below, 'main', true);
       else name(px, py - 58, title, below, 'main', true);
@@ -1495,10 +1696,10 @@ function write() {
     else {
       if (other && other.ofRoot >= 0 && other.ofRoot < line.length - 1) mark(other.ofRoot, 'Here they meet', about(line[other.ofRoot].born));
       // The place where they meet matters more, if there is no room for both.
-      const crowded = other && other.ofRoot >= 0 && other.ofRoot < line.length - 1 && Math.abs(toScreen(...onLine(other.ofRoot))[1] - toScreen(...onLine(line.length - 1))[1]) < 44;
+      const crowded = other && other.ofRoot >= 0 && other.ofRoot < line.length - 1 && Math.abs(onLineSeen(other.ofRoot)[1] - onLineSeen(line.length - 1)[1]) < 44;
       if (family.toEve && !crowded) mark(line.length - 1, 'Eve', about(eve.born));
       if (!other && root.born < MAP_YEAR - 3000) {
-        const [px, py] = toScreen(...onLine(0));
+        const [px, py] = onLineSeen(0);
         name(px, py + 9, `Born ${about(root.born)}`, '');
       }
     }
@@ -1512,10 +1713,12 @@ function rule(shown: boolean) {
   const right = innerWidth - (innerWidth > 760 ? 34 : 8);
   const placed: number[] = [];
   const [x, z] = [view?.x ?? 0, view?.z ?? 0];
-  const at = (year: number) => toScreen(x, heightOf(year), z)[1];
+  // The family tree stands upright where it is; all else rises from the globe.
+  const at = (year: number) => (pose.family > 0.2 ? seen : toScreen)(x, heightOf(year), z)[1];
   const tick = (year: number, label: string, gap: number) => {
     const y = at(year);
-    if (y < room.top - 12 || y > room.bottom || placed.some((o) => Math.abs(o - y) < gap)) return;
+    // Below the choice of map, at the upper right.
+    if (y < Math.max(room.top - 12, innerWidth > 760 ? 84 : 0) || y > room.bottom || placed.some((o) => Math.abs(o - y) < gap)) return;
     placed.push(y);
     const node = ticks.next();
     node.className = 'tick';
@@ -1593,7 +1796,7 @@ function centre(id: Id, keepZoom = false) {
   ask({ ask: 'root', id, most: MOST });
   if (!keepZoom) leaving = true;
   if (!story) goHome();
-  if (!story) history.replaceState(null, '', `#person=${id.c}.${id.k}.${id.i}`);
+  if (!story) address(`person=${id.c}.${id.k}.${id.i}`);
 }
 let waiting = true;
 /** Whether to zoom in on the family that is coming. */
@@ -1739,6 +1942,19 @@ slider.addEventListener('input', () => {
 });
 $('#card-close').addEventListener('click', () => choose(null));
 $('#card-go').addEventListener('click', () => chosen && centre(chosen));
+const forms = document.querySelectorAll<HTMLButtonElement>('#form button');
+function setGlobe(on: boolean) {
+  wantsGlobe = on;
+  for (const button of forms) button.setAttribute('aria-pressed', String((button.value === 'globe') === on));
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (on) hash.set('globe', '1');
+  else hash.delete('globe');
+  history.replaceState(null, '', `#${hash}`);
+  dirty = true;
+}
+for (const button of forms) button.addEventListener('click', () => setGlobe(button.value === 'globe'));
+/** Keeps the address up to date with what is seen. */
+const address = (hash: string) => history.replaceState(null, '', `#${hash}${wantsGlobe ? '&globe=1' : ''}`);
 const dialog = $<HTMLDialogElement>('#about');
 $('#about-eve').textContent = `${yearLabel(roundly(eve.born))}, ${count(Math.round((MAP_YEAR - eve.born) / 1000) * 1000)} years ago`;
 $('#about-open').addEventListener('click', () => dialog.showModal());
@@ -1779,18 +1995,19 @@ function lineAt(px: number, py: number): { mother: Someone } | { id: Id } | null
   let [mother, least] = [-1, 9];
   const hop = Math.max(1, Math.floor(line.length / 1500));
   for (let i = 0; i < line.length; i += hop) {
-    const [x, y] = toScreen(...onLine(i));
+    const [x, y] = onLineSeen(i);
     const away = Math.hypot(x - px, y - py);
     if (away < least) [mother, least] = [i, away];
   }
-  const [ex, ey] = toScreen(...onLine(line.length - 1));
+  const [ex, ey] = onLineSeen(line.length - 1);
   if (Math.hypot(ex - px, py - clamp(py, ey - (OVER - 0.6) * MARKED, ey)) < 18) return { mother: line.at(-1)! };
   if (mother > 0) return { mother: line[mother] };
   if (pose.world < 0.5) return null;
   let [found, near] = [-1, 12];
+  const elsewhere = globe.round > 0 ? overs(lines) : null;
   for (let l = 0; l < lines.count; l++) {
     for (let s = lines.first[l]; s < lines.first[l + 1]; s++) {
-      const [x, y] = mapSpot([lines.x[s], lines.y[s]], lines.years[s - lines.first[l]]);
+      const [x, y] = mapSpot(placeNow([lines.x[s], lines.y[s]], elsewhere?.[s] ?? null), lines.years[s - lines.first[l]]);
       const away = Math.hypot(x - px, y - py);
       if (away < near) [found, near] = [l, away];
     }
@@ -1873,10 +2090,10 @@ canvas.addEventListener('pointermove', (e) => {
     if (other) {
       // Two fingers: what is between them follows them, and grows as they spread.
       const [was, is] = [before, now].map(([x, y]) => Math.hypot(x - other[0], y - other[1]) || 1);
-      views.pan(view, base, dx / 2, dy / 2, room.height);
-      views.zoom(view, base, was / is, ...fromMiddle((now[0] + other[0]) / 2, (now[1] + other[1]) / 2), room.height, limits);
-    } else if (panning) views.pan(view, base, dx, dy, room.height);
-    else views.turn(view, base, -dx * 0.006, dy * 0.004);
+      views.pan(view, base, dx / 2, dy / 2, room.height / fitted);
+      views.zoom(view, base, was / is, ...fromMiddle((now[0] + other[0]) / 2, (now[1] + other[1]) / 2), room.height / fitted, limits);
+    } else if (panning) views.pan(view, base, dx, dy, room.height / fitted);
+    else views.turn(view, base, -dx * 0.006, dy * 0.004, -1.5 * globe.round);
   });
 });
 const release = (e: PointerEvent) => pointers.delete(e.pointerId);
@@ -1892,7 +2109,7 @@ canvas.addEventListener(
     e.preventDefault();
     // Some wheels count in lines. A pinch on a trackpad arrives as a wheel with Ctrl, in much smaller steps.
     const by = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), ...(e.ctrlKey ? [-50, 50] : [-150, 150]) as [number, number]);
-    move((view, limits) => views.zoom(view, base, Math.exp(by * (e.ctrlKey ? 0.01 : 0.002)), ...fromMiddle(e.clientX, e.clientY), room.height, limits));
+    move((view, limits) => views.zoom(view, base, Math.exp(by * (e.ctrlKey ? 0.01 : 0.002)), ...fromMiddle(e.clientX, e.clientY), room.height / fitted, limits));
   },
   { passive: false },
 );
@@ -1992,7 +2209,7 @@ function writeSteps(): Step[] {
   const goal = earthly.at(mapStep).subarray(3 * lines.hexagon[lineOf(family!.id)]);
   const realHome = onEarth([goal[0], goal[1]]);
   const facts: Facts = {
-    aspect: room.width / room.height, world: mapBox, india: indiaBox, pair: pairBox, home: family!.places[0],
+    globe: wantsGlobe, aspect: room.width / room.height, world: mapBox, india: indiaBox, pair: pairBox, home: family!.places[0],
     real: { world: boxOnEarth(mainlands), india: boxOnEarth(shapes[INDIA]), home: realHome },
     shares: { land: shapes[INDIA].area / shapes.reduce((sum, o) => sum + o.area, 0), people: population.countries[INDIA].pop[now] / population.world[now] },
     hexagons: { india: hexagonsOf(INDIA), canada: hexagonsOf(CANADA) },
@@ -2020,7 +2237,7 @@ function writeSteps(): Step[] {
 /** The steps depend on the size of the page and on which relatives are known, so they are written again when those change. */
 let written: { of: string; steps: Step[] } | null = null;
 function theSteps(): Step[] {
-  const of = [room.width, room.height, rowYears.length, family!.whole, !!rosa, !!joao, !!paternal, family!.children?.length, family!.siblings?.length].join();
+  const of = [wantsGlobe, room.width, room.height, rowYears.length, family!.whole, !!rosa, !!joao, !!paternal, family!.children?.length, family!.siblings?.length].join();
   if (written?.of !== of) written = { of, steps: writeSteps() };
   return written.steps;
 }
@@ -2053,7 +2270,7 @@ function tell(at: number) {
   const { turn } = theSteps()[at].shot;
   story = { at, from: { ...from, turn: turn + views.shortest(from.turn - turn) }, via, t: stillness.matches ? 1 : 0 };
   view = null;
-  history.replaceState(null, '', `#step=${at + 1}`);
+  address(`step=${at + 1}`);
   dirty = true;
 }
 /** Set from outside the page, to look at one moment. */
@@ -2068,7 +2285,7 @@ function begin() {
   document.body.classList.remove('eve');
   if (!family || !same(family.id, PRIYANKA)) centre(PRIYANKA, true);
   else if (family.whole) prepare();
-  history.replaceState(null, '', '#step=1');
+  address('step=1');
   route();
   resize();
 }
@@ -2081,7 +2298,7 @@ function explore() {
   $('#tale').innerHTML = said = '';
   zoom = 1;
   const { c, k, i } = PRIYANKA;
-  history.replaceState(null, '', `#person=${c}.${k}.${i}&view=eve`);
+  address(`person=${c}.${k}.${i}&view=eve`);
   route();
   resize();
 }
@@ -2175,7 +2392,7 @@ function writeStory() {
   }
   if (pose.family > 0.1 && pose.family < 0.35 && arrived) {
     for (let i = 0; i < rows.length; i++) {
-      const [px, py] = toScreen(...onLine(i));
+      const [px, py] = onLineSeen(i);
       if (i) name(px - 52, py - 9, i === 1 ? 'Her mother' : 'her mother', '');
       else name(px, py + 14, 'Priyanka', '', 'main', true);
     }
@@ -2195,7 +2412,7 @@ function writeStory() {
       // The two live close to each other.
       pin(friend.places[0], called, at === step ? from : '', pose.pair > 0.7 && pose.third > 0.7 ? (friend === rosa ? -24 : 26) : 0);
       if (!on || pose.tip > friend.line[friend.at].born) continue;
-      const [mx, my] = toScreen(...onLine(friend.ofRoot));
+      const [mx, my] = onLineSeen(friend.ofRoot);
       name(mx + (innerWidth > 760 ? 96 : -76), my - 14, met, about(friend.line[friend.at].born), 'main', true);
     }
   }
@@ -2371,6 +2588,13 @@ Object.assign(window, {
       held = true;
       draw();
     },
+    /** Any moment between the flat map and the globe. */
+    roll: (to: number) => {
+      rolled = to;
+      wantsGlobe = to >= 0.5;
+      draw();
+    },
+    globe: () => ({ ...globe, fitted }),
     /** Draws at once, so that the picture can be read from the canvas. */
     draw: () => draw(),
     /** What is in the middle of the picture now. */
@@ -2383,6 +2607,10 @@ Object.assign(window, {
   const asked = new URLSearchParams(location.hash.slice(1));
   const [c, k, i] = (asked.get('person') ?? '').split('.').map(Number);
   const there = i >= 0 && i < (people.births[c]?.[k] ?? 0);
+  if (asked.has('globe')) {
+    setGlobe(true);
+    rolled = 1;
+  }
   zoom = SCENES[asked.get('view') ?? ''] ?? 0;
   if (!there && !asked.has('view')) {
     const at = clamp(Math.round(Number(asked.get('step')) || 1) - 1, 0, LAST);
@@ -2439,6 +2667,7 @@ function tick(time: number) {
     if (Math.abs(left) < 0.001) [zoom, zoomGoal] = [zoomGoal, null];
     dirty = true;
   }
+  if (rollOn(stillness.matches ? Infinity : dt)) dirty = true;
   change(dt);
   if (view && returning) {
     views.toward(view, 1 - Math.exp(-6 * dt));

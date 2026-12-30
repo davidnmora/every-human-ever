@@ -155,3 +155,17 @@ body:not(.story) #to-view { bottom: 210px; }
 @media (max-width: 760px) {
   .story #veil { background: linear-gradient(var(--ground) 318px, transparent 338px); }
 }
+
+/* ---- Flat map or globe ---- */
+
+#form { position: fixed; z-index: 1; right: var(--edge); top: 44px; font-size: 13px; color: var(--quiet); }
+#form div { background: var(--ground); }
+#form button:hover:not([aria-pressed='true']) { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+@media (max-width: 760px) {
+  #form { right: auto; left: 10px; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); }
+  #form > span { display: none; }
+  body:not(.story) #form { bottom: 210px; }
+  body:not(.story):has(#histories:not([hidden])) #form { bottom: 268px; }
+  .story:has(#histories:not([hidden])) #form { bottom: 66px; }
+}
+@media (max-height: 520px) { #form { top: 40px; } }

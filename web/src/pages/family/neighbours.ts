@@ -51,7 +51,7 @@ export function neighbours(lines: Lines, people: number[], each: number, spot: (
 }
 
 /** Only the lines of some people, as wide as the number of them that have merged. The first few are the darkest. */
-export function strokesOf(lines: Lines, members: number[], dark: number, spot: (l: number) => [number, number]): Stroke[] {
+export function strokesOf(lines: Lines, members: number[], dark: number, spot: (l: number) => [number, number], detour: (l: number, year: number) => [number, number] | null): Stroke[] {
   const placeAt = (l: number, year: number): [number, number] => {
     const [from, n] = [lines.first[l], lines.first[l + 1] - lines.first[l]];
     let s = 0;
@@ -80,7 +80,8 @@ export function strokesOf(lines: Lines, members: number[], dark: number, spot: (
       const on = all.filter((c) => c.year >= stops[s]);
       const width = Math.sqrt(on.length);
       const [a, b] = [placeAt(l, stops[s]), l && stops[s + 1] === end ? placeAt(lines.into[l], end) : placeAt(l, stops[s + 1])];
-      strokes.push({ a: [a[0], stops[s], -a[1], width], b: [b[0], stops[s + 1], -b[1], width], colour: on.some((c) => c.dark) ? INK : pale });
+      const over: Stroke['over'] = [detour(l, stops[s]), l && stops[s + 1] === end ? detour(lines.into[l], end) : detour(l, stops[s + 1])];
+      strokes.push({ over, a: [a[0], stops[s], -a[1], width], b: [b[0], stops[s + 1], -b[1], width], colour: on.some((c) => c.dark) ? INK : pale });
     }
   }
   return strokes;

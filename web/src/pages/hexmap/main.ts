@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { load } from '../../model/data.ts';
 import { CATASTROPHES, membersOf, type Catastrophe } from '../../model/events.ts';
 import { people, yearLabel } from '../../model/format.ts';
+import { curl, seenAt, spinTo } from '../../model/globe.ts';
 import { cellKey, nearestHex } from '../../model/hexgrid.ts';
 import { buildSteps, type Box, type Hexagon } from '../../model/steps.ts';
 import { Fallers } from '../../render/fallers.ts';
+import { globe, roll, sea } from '../../render/globe.ts';
 import { HexField, type Falling } from '../../render/hexes.ts';
 import { GROUND } from '../../render/palette.ts';
 import { View, type Insets } from '../../render/view.ts';
@@ -62,7 +64,8 @@ const scene = new THREE.Scene();
 const field = new HexField(layout, steps, population, true);
 const fallers = new Fallers();
 const earth = new Earth(field, layout);
-scene.add(field.mesh, fallers.mesh, earth.group);
+const ocean = sea({ value: 1 });
+scene.add(ocean, field.mesh, fallers.mesh, earth.group);
 const view = new View();
 const timeline = new Timeline($('#timeline'), steps, population);
 
@@ -219,13 +222,53 @@ function fallsIn(k: number): Falling {
 let focused: ReadonlySet<number> | null = null;
 const widest = Math.max(...steps.map((s) => s.box.w));
 
+// ---- The globe ----
+
+/** Seconds from the flat map to the globe. */
+const ROLL = 1.8;
+/** What faces the reader at first, from the middle of the projection: Africa and Asia, where most people have always lived. */
+const FACE = [0.62, 0.32] as const;
+let spin: [lon: number, lat: number] = [...FACE];
+/** How far the map has rolled up, at an even pace, and whether it should be a globe. */
+let rolled = 0;
+let wantsGlobe = false;
+const eased = (t: number) => t * t * (3 - 2 * t);
+/** Go on rolling for `dt` seconds. Returns whether anything changed. */
+function rollOn(dt: number): boolean {
+  const goal = Number(wantsGlobe);
+  // The globe needs to know where the map lies in the projection.
+  if (!earth.places || rolled === goal) return false;
+  rolled = rolled < goal ? Math.min(goal, rolled + dt / ROLL) : Math.max(goal, rolled - dt / ROLL);
+  return true;
+}
+/** Lays the globe where the map is. Returns what the camera frames, and which part of the way from the map to the globe that is. */
+function shape(box: Box): Box {
+  globe.round = eased(rolled);
+  ocean.visible = rolled > 0;
+  if (rolled > 0) {
+    // On its way to the flat map the globe turns back first, because the far side would unroll out of sight.
+    const turned = eased(Math.min(1, Math.max(0, (rolled - 0.35) / 0.65)));
+    spinTo(globe, lerp(FACE[0], spin[0], turned), lerp(FACE[1], spin[1], turned));
+  }
+  roll();
+  const { round, top: [x, y], radius } = globe;
+  return { x: lerp(box.x, x, round), y: lerp(box.y, y, round), w: lerp(box.w, 2.08 * radius, round), h: lerp(box.h, 2.08 * radius, round) };
+}
+const isSpun = () => rolled > 0 && Math.hypot(spin[0] - FACE[0], spin[1] - FACE[1]) > 0.01;
+/** Where a place on the map is now, and whether it is on the side that can be seen. */
+function onMap(x: number, y: number): [number, number, boolean] {
+  if (!rolled) return [x, y, true];
+  const { at, up } = curl(globe, [x, y, 0]);
+  return [at[0], at[1], up[2] > 0.08];
+}
+
 function draw() {
   const k = Math.min(last, Math.floor(at));
   // No easing between steps: that would make playback stop and start at each of them.
   const t = at - k;
   const box = boxAt(k, t);
   earth.place(box, view.aspect);
-  view.frame(box, lerp((box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide), 1, earth.travel));
+  view.frame(shape(box), lerp((box.w / widest) ** (isNarrow() ? GROWTH.narrow : GROWTH.wide), 1, earth.travel), 1 - globe.round);
   earth.setTop(steps[k], steps[Math.min(last, k + 1)], t);
   const near = Math.round(at);
   showStep(near);
@@ -240,11 +283,12 @@ function draw() {
   fallingIn = k;
   if (earth.morph === 1) field.uniforms.uPixel.value = view.unitsPerPixel;
   else if (field.show(k, t, view.unitsPerPixel, falling, earth.morph > 0 ? earth.places : null)) fallers.add(field.leaving);
-  fallers.update(k, t, elapsed, view, innerHeight - insets.bottom + 14);
+  fallers.update(k, t, elapsed, view, innerHeight - insets.bottom + 14, onMap);
   markers.select(replay ?? (playing ? eventIn[k] : null));
   renderer.render(scene, view.camera);
   placeLabels(k, t, near);
-  reset.hidden = !view.moved;
+  reset.hidden = !view.moved && !isSpun();
+  reset.textContent = rolled > 0.5 ? 'Whole globe' : 'Whole map';
   document.body.classList.toggle('zoomed', view.moved);
 }
 
@@ -264,7 +308,10 @@ function placeLabels(k: number, t: number, near: number) {
     // Half the width of the country, were it round. A label that does not fit goes underneath, or above.
     const home = (spot as { home?: number }).home ?? country;
     const [wx, wy, half] = earth.label(home, lerp(from.x, to.x, t), lerp(from.y, to.y, t), Math.sqrt(hexagons * 0.83));
-    const [x, middle] = view.toScreen(wx, wy);
+    const [mx, my, seen] = onMap(wx, wy);
+    root.style.visibility = seen ? '' : 'hidden';
+    if (!seen) continue;
+    const [x, middle] = view.toScreen(mx, my);
     const radius = half / view.unitsPerPixel;
     const outside = radius + h / 2 + 4;
     const spots = narrow || radius > 28 ? [0, outside, -outside] : [outside, -outside, outside + h];
@@ -284,9 +331,10 @@ function hexagonAt(k: number, x: number, y: number): Hexagon | undefined {
 
 function pick() {
   hover = -1;
-  if (pointer && !playing && Math.abs(at - Math.round(at)) < 0.02) {
+  const under = pointer && (rolled === 1 ? seenAt(globe, ...view.toWorld(...pointer)) : rolled ? null : view.toWorld(...pointer));
+  if (pointer && under && !playing && Math.abs(at - Math.round(at)) < 0.02) {
     const s = steps[Math.round(at)];
-    const hexagon = hexagonAt(Math.round(at), ...view.toWorld(...pointer));
+    const hexagon = hexagonAt(Math.round(at), ...under);
     if (hexagon) {
       const { country, pooled, full } = hexagon;
       const { name, continent } = population.countries[country];
@@ -340,6 +388,14 @@ addEventListener('resize', resize);
 
 // ---- Pan, zoom and hover ----
 
+/** Drags the map, or turns the globe. */
+function drag(dx: number, dy: number) {
+  if (!wantsGlobe) return view.pan(dx, dy);
+  const by = view.unitsPerPixel / globe.radius;
+  const lon = spin[0] - (dx * by) / Math.max(0.35, Math.cos(spin[1]));
+  spin = [lon - 2 * Math.PI * Math.round(lon / (2 * Math.PI)), Math.min(1.5, Math.max(-1.5, spin[1] + dy * by))];
+}
+const zoomAt = (x: number, y: number, factor: number) => (wantsGlobe ? view.zoomBy(factor) : view.zoomAt(x, y, factor));
 const pointers = new Map<number, [number, number]>();
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
@@ -352,12 +408,12 @@ canvas.addEventListener('pointermove', (e) => {
   const before = pointers.get(e.pointerId);
   if (before) {
     if (pointers.size === 1) {
-      view.pan(e.clientX - before[0], e.clientY - before[1]);
+      drag(e.clientX - before[0], e.clientY - before[1]);
     } else {
       const [other] = [...pointers].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
       const span = (p: [number, number]) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
-      view.zoomAt((e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2, span([e.clientX, e.clientY]) / span(before));
-      view.pan((e.clientX - before[0]) / 2, (e.clientY - before[1]) / 2);
+      zoomAt((e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2, span([e.clientX, e.clientY]) / span(before));
+      drag((e.clientX - before[0]) / 2, (e.clientY - before[1]) / 2);
     }
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
   }
@@ -376,13 +432,14 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    view.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0022)));
+    zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0022)));
     dirty = true;
   },
   { passive: false },
 );
 reset.addEventListener('click', () => {
   view.reset();
+  spin = [...FACE];
   dirty = true;
 });
 
@@ -403,6 +460,14 @@ choice('#shape', (value) => {
   document.body.classList.toggle('earth', earth.wanted);
   fallers.clear();
   fallingIn = -1;
+  dirty = true;
+});
+
+choice('#form', (value) => {
+  wantsGlobe = value === 'globe';
+  // What was moved on one is not where it was on the other.
+  view.reset();
+  if (!rolled) spin = [...FACE];
   dirty = true;
 });
 
@@ -438,11 +503,15 @@ requestAnimationFrame(() =>
   earth.load(import.meta.env.BASE_URL).then(
     () => {
       renderer.compile(scene, view.camera);
+      if (hash.has('globe')) {
+        $<HTMLButtonElement>('#form [value=globe]').click();
+        dirty = rollOn(Infinity);
+      }
       if (hash.get('map') !== 'earth') return;
       $<HTMLButtonElement>('#shape [value=earth]').click();
       dirty = earth.move(Infinity);
     },
-    () => ($('#shape').hidden = true),
+    () => ($('#shape').hidden = $('#form').hidden = true),
   ),
 );
 
@@ -452,6 +521,12 @@ Object.assign(window, {
     still: (year: number, morph: number) => {
       seek(stepOf(year), false);
       earth.held = morph;
+    },
+    /** Any moment between the flat map and the globe. */
+    roll: (to: number, lonLat: [number, number] = [...FACE]) => {
+      [rolled, spin] = [to, lonLat];
+      wantsGlobe = to >= 0.5;
+      draw();
     },
   },
 });
@@ -481,6 +556,7 @@ function tick(now: number) {
   }
   if (fallers.busy) dirty = true;
   if (earth.move(stillness.matches ? Infinity : dt)) dirty = true;
+  if (rollOn(stillness.matches ? Infinity : dt)) dirty = true;
   if (dirty) {
     dirty = false;
     draw();

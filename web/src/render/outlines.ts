@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { bySize, type Outline } from '../model/outlines.ts';
+import { facing, lying } from './globe.ts';
 import type { HexField } from './hexes.ts';
 
 const common = /* glsl */ `
+  ${lying}
   uniform vec3 uPlace;     // where the outlines' origin is, and how large they are
   uniform vec4 uPhase;
   uniform float uPixel;
@@ -18,7 +20,7 @@ const fillShader = /* glsl */ `
   ${common}
   void main() {
     vColour = mix(uGround, aLook.rgb, focus(aLook.w));
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(uPlace.xy + uPlace.z * position.xy, 0.0, 1.0);
+    gl_Position = lay(uPlace.xy + uPlace.z * position.xy);
   }
 `;
 const lineShader = /* glsl */ `
@@ -36,17 +38,41 @@ const lineShader = /* glsl */ `
     float side = position.y * width * uPixel;
     vColour = mix(uGround, uInk, focus(aOf.x));
     vec2 at = uPlace.xy + uPlace.z * mix(aEnds.xy, aEnds.zw, position.x) + mix(aOut.xy, aOut.zw, position.x) * side;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 0.0, 1.0);
+    gl_Position = lay(at);
   }
 `;
 const fragmentShader = /* glsl */ `
+  ${facing}
   uniform vec4 uPhase;
   uniform float uStrength;
   varying vec3 vColour;
   void main() {
-    gl_FragColor = vec4(vColour, uPhase.z * uStrength);
+    gl_FragColor = vec4(shaded(vColour), uPhase.z * uStrength);
   }
 `;
+
+/** The longest side of a triangle, in units of the projection: longer ones would cut through the globe. */
+const LONGEST = 0.15;
+/** Halves the sides of triangles until all are short. Both triangles at a side halve it in the same place, so no gaps open. */
+function cut(triangles: number[][], points: number[], halve: (a: number, b: number) => number, into: number[]) {
+  const halves = new Map<string, number>();
+  const long = (a: number, b: number) => Math.hypot(points[3 * a] - points[3 * b], points[3 * a + 1] - points[3 * b + 1]);
+  while (triangles.length) {
+    const [a, b, c] = triangles.pop()!;
+    const sides = [long(a, b), long(b, c), long(c, a)];
+    const most = Math.max(...sides);
+    if (most <= LONGEST) {
+      into.push(a, b, c);
+      continue;
+    }
+    // The longest side first.
+    const [p, q, r] = most === sides[0] ? [a, b, c] : most === sides[1] ? [b, c, a] : [c, a, b];
+    const key = p < q ? `${p} ${q}` : `${q} ${p}`;
+    const middle = halves.get(key) ?? halve(p, q);
+    halves.set(key, middle);
+    triangles.push([p, middle, r], [middle, q, r]);
+  }
+}
 
 /** The countries as they are on a world map, in the colours of the hexagons and over them. */
 export class Outlines {
@@ -69,7 +95,7 @@ export class Outlines {
 
     const [points, looks, corners, ends, out, of]: number[][] = [[], [], [], [], [], []];
     for (const country of bySize(outlines)) {
-      const { r, g, b } = field.colours[country];
+      const { r, g, b: b_ } = field.colours[country];
       for (const ring of outlines[country].rings) {
         const first = points.length / 3;
         const contour = Array.from({ length: ring.length / 2 }, (_, i) => new THREE.Vector2(ring[2 * i], ring[2 * i + 1]));
@@ -85,12 +111,16 @@ export class Outlines {
         contour.forEach((p, i) => {
           const j = (i + 1) % n;
           points.push(p.x, p.y, 0);
-          looks.push(r, g, b, country);
+          looks.push(r, g, b_, country);
           ends.push(p.x, p.y, contour[j].x, contour[j].y);
           out.push(normals[i].x, normals[i].y, normals[j].x, normals[j].y);
           of.push(country, size);
         });
-        for (const corner of THREE.ShapeUtils.triangulateShape(contour, []).flat()) corners.push(first + corner);
+        cut(THREE.ShapeUtils.triangulateShape(contour, []).map((t) => t.map((corner) => first + corner)), points, (a, b) => {
+          points.push((points[3 * a] + points[3 * b]) / 2, (points[3 * a + 1] + points[3 * b + 1]) / 2, 0);
+          looks.push(r, g, b_, country);
+          return points.length / 3 - 1;
+        }, corners);
       }
     }
     const fill = new THREE.BufferGeometry();

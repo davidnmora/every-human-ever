@@ -10,7 +10,7 @@ const MAX_ZOOM = 24;
  * top of that, relative to the box, so they still hold while the map grows.
  */
 export class View {
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
+  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1e4, 1e4);
   unitsPerPixel = 1;
   zoom = 1;
   private panX = 0;
@@ -30,8 +30,8 @@ export class View {
     return (this.width - this.insets.left - this.insets.right) / (this.height - this.insets.top - this.insets.bottom);
   }
 
-  /** `shrink` below 1 leaves the map smaller than the space it has. */
-  frame(box: Box, shrink: number) {
+  /** `shrink` below 1 leaves the map smaller than the space it has. `panned` is how much of the person's own pan counts: a globe stays in the middle. */
+  frame(box: Box, shrink: number, panned = 1) {
     this.box = box;
     const w = this.width - this.insets.left - this.insets.right;
     const h = this.height - this.insets.top - this.insets.bottom;
@@ -39,8 +39,8 @@ export class View {
     this.unitsPerPixel = this.fitted / this.zoom;
     const u = this.unitsPerPixel;
     // The box's centre goes to the middle of the free area, not of the screen.
-    const cx = box.x + this.panX * box.w - ((this.insets.left - this.insets.right) / 2) * u;
-    const cy = box.y + this.panY * box.w + ((this.insets.top - this.insets.bottom) / 2) * u;
+    const cx = box.x + panned * this.panX * box.w - ((this.insets.left - this.insets.right) / 2) * u;
+    const cy = box.y + panned * this.panY * box.w + ((this.insets.top - this.insets.bottom) / 2) * u;
     this.camera.position.set(cx, cy, 0);
     this.camera.left = (-this.width / 2) * u;
     this.camera.right = (this.width / 2) * u;
@@ -77,6 +77,11 @@ export class View {
     this.zoom = zoom;
     if (zoom === 1) this.panX = this.panY = 0;
     this.limit();
+  }
+
+  /** Zoom towards the middle. */
+  zoomBy(factor: number) {
+    this.zoom = Math.min(MAX_ZOOM, Math.max(1, this.zoom * factor));
   }
 
   reset() {

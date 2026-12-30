@@ -149,7 +149,8 @@ export class Figures {
           vColour = aLook.rgb;
           vFemale = aLook.w;
           vMore = aMore;
-          gl_Position = aAt.y < uUntil || aMore.x > 0.996 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * view;
+          vec3 foot = (viewMatrix * vec4(stand(aAt.xyz), 1.0)).xyz;
+          gl_Position = behindGlobe(foot, uGlobe.w, globeMiddle(), viewMatrix[1].xyz) || aAt.y < uUntil || aMore.x > 0.996 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * view;
         }
       `,
       fragmentShader: /* glsl */ `

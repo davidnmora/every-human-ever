@@ -90,15 +90,18 @@ export class Fallers {
     });
   }
 
-  /** `step` and `t` say where the map is, `dt` how many seconds have passed, `floor` where a hexagon is out of sight. */
-  update(step: number, t: number, dt: number, view: View, floor: number) {
+  /** `step` and `t` say where the map is, `dt` how many seconds have passed, `floor` where a hexagon is out of sight, and
+   * `onMap` where a place of the map is now and whether it can be seen: it may be on the far side of the globe. */
+  update(step: number, t: number, dt: number, view: View, floor: number, onMap: (x: number, y: number) => [x: number, y: number, seen: boolean]) {
     const unit = view.unitsPerPixel;
     let n = 0;
     this.all = this.all.filter((f) => {
       const here = f.step === step ? t : 1;
+      const [x, y, seen] = f.loose ? [0, 0, true] : onMap(f.ax + (f.bx - f.ax) * here, f.ay + (f.by - f.ay) * here);
+      if (!seen) return here < f.go;
       if (!f.loose && here >= f.go) {
         f.loose = true;
-        [f.px, f.py] = view.toScreen(f.ax + (f.bx - f.ax) * here, f.ay + (f.by - f.ay) * here);
+        [f.px, f.py] = view.toScreen(x, y);
         f.size = Math.max(SMALLEST, GROW / unit);
       }
       if (f.loose) {
@@ -111,7 +114,7 @@ export class Fallers {
       } else {
         const ready = here / f.go;
         const size = 1 + ready * (Math.max(GROW, SMALLEST * unit) - 1);
-        this.place.setXYZW(n, f.ax + (f.bx - f.ax) * here, f.ay + (f.by - f.ay) * here, size, 0);
+        this.place.setXYZW(n, x, y, size, 0);
       }
       this.tint.setXYZW(n, f.colour.r, f.colour.g, f.colour.b, f.loose ? 1 : Math.min(1, (1.6 * here) / f.go));
       n++;

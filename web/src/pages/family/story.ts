@@ -82,6 +82,9 @@ export type Shot = Camera & {
   cursor: number;
   /** The most recent year shown of everyone's lines, while they come down from Eve. */
   since: number;
+  /** Only on the globe: how much further round the camera goes, and how far the globe rolls towards the home of the one in the middle. */
+  around: number;
+  pull: number;
 };
 /** What the words of a step rest on. Shown before the note, and explained in "About". */
 export type Basis = 'measured' | 'estimated' | 'model' | 'example';
@@ -92,6 +95,8 @@ export type Friend = { born: number; away: number; mothers: number; from: string
 
 /** What the words and shots depend on. Some of it is only known when the relatives have been found. */
 export type Facts = {
+  /** Whether the map is a globe now. */
+  globe: boolean;
   aspect: number;
   world: Box;
   india: Box;
@@ -139,6 +144,8 @@ export type Facts = {
 
 /** Height of the picture when the map is seen from above. */
 const ABOVE_SPAN = 900;
+/** From here the Bering Strait is in the middle of the globe, with America on one side and Siberia on the other. */
+const OVER_STRAIT = 2.3;
 /** Two places are far apart if so many pictures would fit between them. */
 const FAR = 4;
 /** The same among the people of a hexagon: Priyanka's line leaves the picture before it gets to her mother. */
@@ -238,7 +245,7 @@ const NEAREST_TOP = 1480;
 const SHRINK = 0.45;
 
 /** A picture of nothing in particular, which each step fills. */
-const nothing = { away: 1, years: 1000, family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, merge: 0, first: 0, night: 0, since: MAP_YEAR + 100, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, moms: 1, dad: 0, dads: 0, men: 0, dadsTo: MAP_YEAR, menTo: MAP_YEAR, back: 0, adam: 0, couple: 0 };
+const nothing = { around: 0, pull: 0, away: 1, years: 1000, family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, merge: 0, first: 0, night: 0, since: MAP_YEAR + 100, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, moms: 1, dad: 0, dads: 0, men: 0, dadsTo: MAP_YEAR, menTo: MAP_YEAR, back: 0, adam: 0, couple: 0 };
 /** Before any step has been shown, when the page is opened to explore. */
 export const BLANK: Shot = { ...nothing, foot: 0, span: 1, x: 0, y: 0, map: 1, turn: 0, tilt: 0, bend: BEND, higher: MAP_YEAR, reach: MAP_YEAR, tip: MAP_YEAR, cursor: MAP_YEAR };
 
@@ -336,12 +343,12 @@ export function script(f: Facts): Step[] {
       note: 'She is simulated, like everyone on this page.',
     },
     land: {
-      shot: { ...real, x: f.real.world.x, y: f.real.world.y, map: fit(f.real.world, 0.92), focus: 0.75 }, seconds: 5, about: 'India',
+      shot: { ...real, x: f.real.world.x, y: f.real.world.y, map: fit(f.real.world, 0.92), focus: 0.75, pull: 0.8 }, seconds: 5, about: 'India',
       basis: ['measured'],
       text: `Her family of ${inWords(f.family.all)} is part of the <b>${words(f.indians)} people in India</b>. That is <b>${percent(f.shares.people)} of all people</b>, on only <b>${percent(f.shares.land)} of the land</b>. A regular map hides that. What if we sized countries by <b>population</b> instead?`,
     },
     sized: {
-      shot: { ...above, x: f.world.x, y: f.world.y, map: fit(f.world, 0.95) }, seconds: 5,
+      shot: { ...above, x: f.world.x, y: f.world.y, map: fit(f.world, 0.95), pull: 0.6 }, seconds: 5,
       basis: ['measured'],
       text: `To keep it simple, here is <b>one hexagon for every million people</b>. Crowded countries swell, and empty ones shrink. India gets ${count(f.hexagons.india)} hexagons, and Canada only ${count(f.hexagons.canada)}. <b>One of India’s is Priyanka’s</b>.`,
     },
@@ -385,9 +392,9 @@ export function script(f: Facts): Step[] {
       note: 'Each mother is simulated. The long separation is real: DNA from living people and from old bones shows it.',
     },
     strait: {
-      shot: { ...own(-27_000), pair: 1 }, seconds: 5,
+      shot: { ...own(-27_000), pair: 1, around: OVER_STRAIT }, seconds: 5,
       basis: ['estimated', 'model'],
-      text: `Around ${near(f.rosa.away, 1000)}, Rosa’s line reaches the <b>first Americans</b>. They came from <b>Siberia</b>, over land that is now under the sea. That way was <b>short</b>. It only looks long because our map has the two at opposite edges.`,
+      text: `Around ${near(f.rosa.away, 1000)}, Rosa’s line reaches the <b>first Americans</b>. They came from <b>Siberia</b>, over land that is now under the sea. ${f.globe ? 'As the globe shows, that way was <b>short</b>.' : 'That way was <b>short</b>. It only looks long because our map has the two at opposite edges.'}`,
       note: 'The date and the way are debated: footprints in New Mexico may be thousands of years older. We draw the crossing slower than it was, so that you can follow it.',
     },
     meeting: {
@@ -445,7 +452,7 @@ export function script(f: Facts): Step[] {
       note: 'There were a few contacts, such as the Vikings in Newfoundland, but they hardly show in anyone’s ancestry.',
     },
     bridge: {
-      shot: { ...lines(-27_000), ...americas, pair: 1 }, seconds: 6, about: 'Americas',
+      shot: { ...lines(-27_000), ...americas, pair: 1, around: OVER_STRAIT }, seconds: 6, about: 'Americas',
       basis: ['estimated', 'model'],
       text: `Then all of them sweep over to <b>Siberia</b>, as Rosa’s did. By 15,000 BC only <b>about ${rough(f.americas.founders)} lines</b> are left: millions of people today go back to a <b>small group of women</b>.`,
       note: 'DNA studies count at least 15 founding maternal lines. Their people seem to have lived cut off, in or near today’s Bering Strait, for thousands of years.',
