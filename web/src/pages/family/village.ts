@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
 import { ancestors, COUPLES, descendants, GENERATIONS, lastRows, type Cast, type Village } from '../../model/village.ts';
 import { continentColour, GROUND, INK } from '../../render/palette.ts';
-import { Dots, Strokes, type Dot, type Frame, type Stroke } from '../../render/strokes.ts';
+import { Figures, type Figure } from '../../render/figures.ts';
+import { Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
 import type { Shot } from './story.ts';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -16,10 +17,10 @@ const FAINT = 0.8;
 /** Height at which Eve stood in the picture before (`beside` in story.ts), where she starts. */
 const EVE_AT = 92 / 160;
 
-/** The made-up village: one row per generation, the first on top. Women are circles, men squares. */
+/** The made-up village: one row per generation, the first on top.  */
 export class VillagePicture {
   readonly strokes = new Strokes(true);
-  readonly dots = new Dots();
+  readonly dots = new Figures();
   private readonly last: number[][];
   private readonly hers: ReturnType<typeof descendants>;
   private readonly kept: ReturnType<typeof ancestors>;
@@ -27,7 +28,7 @@ export class VillagePicture {
   private readonly village: Village;
   private readonly cast: Cast;
   private readonly eve: THREE.Color;
-  private founders: { x: number; y: number }[] = [];
+  private founders: { x: number; y: number; size: number }[] = [];
 
   constructor(village: Village, cast: Cast, eve: THREE.Color) {
     this.village = village;
@@ -97,7 +98,7 @@ export class VillagePicture {
     };
 
     const strokes: (Stroke & { rank: number })[] = [];
-    const list: Dot[] = [];
+    const list: Figure[] = [];
     this.founders = [];
     village.forEach((row, r) => {
       const grown = r ? Math.min(1, Math.max(0, rows - (r - 1))) : 1;
@@ -113,7 +114,7 @@ export class VillagePicture {
               const t = smooth(0.2, 0.9, come);
               [px, py, radius] = [lerp(0, px, t), lerp(EVE_AT, y, t), lerp(26, size * 1.35, t)];
             } else pale = lerp(1, pale, smooth(0.5, 1, come));
-            this.founders.push({ x: px, y: py });
+            this.founders.push({ x: px, y: py, size: radius });
           }
           if (r) {
             const above = yOf(r - 1);

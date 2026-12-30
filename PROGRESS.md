@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** phase 2 of `ADAM-AND-EVE.md` (figures instead of dots). Phase 1 (camera, axis, no wrapping) is done; its results are at the end of that file. Then the million, a new opening and Adam's tree. After it: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
+**Next:** phase 3 of `ADAM-AND-EVE.md` (the million). Phases 1 (camera, axis, no wrapping) and 2 (figures) are done; their results are at the end of that file. Then a new opening and Adam's tree. After it: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
 
 Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..31`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
 
@@ -23,6 +23,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-29, David's feedback on the family story: it now builds up to the hexagon map (steps 2-5) and shows everyone's lines in parts (steps 13-17). 25 steps.
 - 2026-12-29, `LINEAGES.md`, all five phases: research on maternal lines (`data/lineage-research/`), targets (`data/LINEAGE-TARGETS.md`), a new model of descent by 42 regions (`data/descent/`, `pipeline/regions.py`, `pipeline/descent.py`, `web/src/model/descent.ts`, `families.ts`), a comparison with 68 targets (`web/scripts/targets.ts`), and the family story in 31 steps with Rosa (Peru) and João (Brazil) in place of Reza.
 - 2026-12-29, phase 1 of `ADAM-AND-EVE.md`: no wrapping around the map's edge, one bent time axis, real zooms, and free hands in the story and in exploring.
+- 2026-12-29, phase 2 of `ADAM-AND-EVE.md`: people are figures, not dots, on the family page and the map tree (`web/src/render/figures.ts`).
 
 ## Decisions
 - Descent, 2026-12-29: people are numbered by region, not continent. Who descends from whom is a table of its own, fitted within sourced ranges; it is never inferred from gaps in population. Women and men have separate shares. The reasons are in `data/LINEAGE-TARGETS.md`.
@@ -71,7 +72,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Map tree: only hexagons on a coast get a column (86,000 pieces, one draw call). The cross-section is the population, also in the trunk; branches still on their way are drawn at the thinnest visible width.
 - What each hexagon does between two steps is worked out once, in `moves` (`web/src/model/moves.ts`), for the hexagon map and the map tree. A new hexagon branches off from the nearest one of its country, or else its continent, and one that goes merges into such a neighbour, so an unbroken line of people is an unbroken line on screen (David's wish; tested). When a continent's pooled hexagon changes country, it moves over. One exception: French Polynesia in 1985, whose neighbours are across the date line.
 - Early routes (`ROUTES` in `tree.ts`) are a sketch, and the page says so. Arrival dates are those of `pipeline/people.py`; change both together. The way to America arcs around the north of the map.
-- Family tree: the past is up, women are circles, men squares. One zoom from one family, through all ancestors, to everyone's mother lines on today's map. The play button climbs from mother to mother up to Eve. Clicking a person puts them in the middle; clicking another line shows where it meets the first.
+- Family tree: the past is up. People are figures; circles (women) and squares (men) only where they are too small to recognise. One zoom from one family, through all ancestors, to everyone's mother lines on today's map. The play button climbs from mother to mother up to Eve. Clicking a person puts them in the middle; clicking another line shows where it meets the first.
 - Parents are computed, not stored (rules in `data/FORMAT.md`). Eve is not planted: she is where the lines meet, 143,000 BC. The first sizes of `east-africa` in `data/descent/regions.csv` set her date.
 - In the ancestors view, each step outwards doubles the number of people. That makes "all places filled" a straight cone, which can be compared with everyone alive. It crosses 29 generations back, about 1160-1200, not 1250 as in `PLAN.md`, because our generations are 28 years.
 - Ancestors are worked out person by person for 14 generations (12 on phones).

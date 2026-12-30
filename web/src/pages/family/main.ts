@@ -16,7 +16,8 @@ import { build, cast, COUPLES, GENERATIONS } from '../../model/village.ts';
 import { HexField } from '../../render/hexes.ts';
 import { Outlines } from '../../render/outlines.ts';
 import { continentColour, GROUND, INK } from '../../render/palette.ts';
-import { Dots, Strokes, type Dot, type Frame, type Stroke } from '../../render/strokes.ts';
+import { Figures, OVER, UNDER, type Figure } from '../../render/figures.ts';
+import { Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
 import { MergingPicture, SamplePicture } from './merging.ts';
 import { JOAO, PRIYANKA, ROSA } from './people.ts';
@@ -146,9 +147,12 @@ const third = new Strokes(true);
 const links = new Strokes();
 const outline = new Strokes(true);
 const repeats = new Strokes(true);
-const dots = new Dots();
-const marks = new Dots();
+const dots = new Figures();
+const marks = new Figures();
 marks.mesh.renderOrder = 6;
+/** Priyanka, Rosa and João: the same three figures throughout the story. */
+const three = new Figures();
+three.mesh.renderOrder = 7;
 const field = new HexField(layout, steps, population, true);
 const earthly = new Places(layout, shapes);
 const lands = new Outlines(shapes, field);
@@ -170,7 +174,7 @@ crowd.geometry.setIndex(Array.from({ length: CROWD - 1 }, (_, i) => [0, 1, 2, 1,
 crowd.frustumCulled = false;
 crowd.renderOrder = -1;
 const eveLinks = new Strokes(true);
-const eveDots = new Dots();
+const eveDots = new Figures();
 eveDots.mesh.renderOrder = 7;
 const village = build();
 const roles = cast(village)!;
@@ -179,15 +183,15 @@ const merging = new MergingPicture();
 const sample = new SamplePicture();
 const adamBand = new Strokes(true, true);
 const adamLine = new Strokes(true);
-const adamDots = new Dots();
+const adamDots = new Figures();
 adamDots.mesh.renderOrder = 8;
 const coupleLinks = new Strokes(true);
-const coupleDots = new Dots();
+const coupleDots = new Figures();
 coupleDots.mesh.renderOrder = 9;
 scene.add(
   picture.strokes.mesh, picture.dots.mesh, adamBand.mesh, adamLine.mesh, adamDots.mesh, coupleLinks.mesh, coupleDots.mesh,
-  crowd, face, world.mesh, links.mesh, outline.mesh, repeats.mesh, own.mesh, theirs.mesh, third.mesh, dots.mesh, marks.mesh, eveLinks.mesh, eveDots.mesh,
-  merging.strokes.mesh, merging.dots.mesh, sample.dots.mesh, sample.her.mesh,
+  crowd, face, world.mesh, links.mesh, outline.mesh, repeats.mesh, own.mesh, theirs.mesh, third.mesh, dots.mesh, marks.mesh, three.mesh, eveLinks.mesh, eveDots.mesh,
+  merging.strokes.mesh, merging.dots.mesh, sample.dots.mesh,
 );
 
 /** The country of the story, and how much the others are faded now. */
@@ -331,14 +335,18 @@ const SIDE = COARSE ? 74 : 92;
 /** The story comes closer to the first family than the free view does. */
 const CLOSER = 1.3;
 
-type Label = { x: number; year: number; title: string; who: Someone };
+type Label = { x: number; year: number; title: string; who: Someone; size: number };
 let labels: Label[] = [];
 /** Whether some children in the chart have another father or mother than the first. */
 let starred = false;
 let more: { x: number; year: number; text: string }[] = [];
-type Spot = { x: number; who: Someone; row: number };
+type Spot = { x: number; who: Someone; row: number; size: number };
 let spots: Spot[] = [];
 
+/** Size of the person in the middle, in pixels when zoomed in, and of those marked on the map and on lines. */
+const ROOT = 13;
+const MARKED = 9;
+const LARGEST = 30;
 const RELATION = [['', ''], ['Mother', 'Father'], ['Grandmother', 'Grandfather'], ['Great-grandmother', 'Great-grandfather']];
 
 /** The story shows only as many generations as it talks about. */
@@ -354,7 +362,7 @@ function limitRows(row: number) {
 function chart() {
   if (!family) return;
   const strokes: Stroke[] = [];
-  const list: Dot[] = [];
+  const list: Figure[] = [];
   labels = [];
   starred = false;
   more = [];
@@ -362,8 +370,9 @@ function chart() {
   const line = (x0: number, y0: number, x1: number, y1: number, colour: THREE.Color, width = 1) =>
     strokes.push({ a: [x0, y0, 0, width], b: [x1, y1, 0, width], colour });
   const dot = (x: number, who: Someone, size: number, row: number) => {
-    list.push({ at: [x, who.born, 0], colour: colourOf(who.c), female: who.female, size });
-    spots.push({ x, who, row });
+    // In the story Priyanka is drawn with the other two; see `drawThree`.
+    if (!story || row) list.push({ at: [x, who.born, 0], colour: colourOf(who.c), female: who.female, size, own: same(who, PRIYANKA) ? 1 : 0 });
+    spots.push({ x, who, row, size });
   };
   const { rows, siblings, children, partner, shared } = family;
   const root = rows[0]?.members[0];
@@ -382,8 +391,8 @@ function chart() {
     const size = Math.min(11, 0.36 * ((2 * halfRow(n)) / n) * doubling || 11);
     members.forEach((who, i) => {
       const x = placeIn(i, n);
-      dot(x, who, r ? size : 13, r);
-      if (r > 0 && r < 4) labels.push({ x, year: who.born, who, title: RELATION[r][who.female ? 0 : 1] });
+      dot(x, who, r ? size : ROOT, r);
+      if (r > 0 && r < 4) labels.push({ x, year: who.born, who, title: RELATION[r][who.female ? 0 : 1], size });
       const pale = clamp(0.35 + r * 0.025, 0, 0.6);
       const top = r ? who.born - STEM : stem;
       const parents = [mothers[i], fathers[i]].filter((p) => p >= 0 && up);
@@ -392,13 +401,13 @@ function chart() {
       for (const p of parents) line(x, r < 6 ? top : who.born, placeIn(p, up.length), up[p].born, tint(up[p].c, pale));
     });
   });
-  labels.push({ x: 0, year: root.born, who: root, title: '' });
+  labels.push({ x: 0, year: root.born, who: root, title: '', size: ROOT });
 
   shown.forEach((who, i) => {
     const x = ((i + 1) * SIDE) / doubling;
     line(x, who.born, x, stem, tint(who.c, 0.35));
     dot(x, who, 8, -1);
-    labels.push({ x, year: who.born, who, title: who.female ? 'Sister' : 'Brother' });
+    labels.push({ x, year: who.born, who, title: who.female ? 'Sister' : 'Brother', size: 8 });
   });
   if (shown.length) line(0, stem, (shown.length * SIDE) / doubling, stem, tint(root.c, 0.35));
   if (around.length > shown.length) more.push({ x: ((shown.length + 1) * SIDE) / doubling, year: root.born, text: shown.length ? `and ${around.length - shown.length} more` : `${around.length} siblings` });
@@ -414,7 +423,7 @@ function chart() {
       line(0, root.born, beside / 2, knot, tint(root.c, 0.35));
       line(beside, partner.born, beside / 2, knot, tint(partner.c, 0.35));
       dot(beside, partner, 11, -1);
-      labels.push({ x: beside, year: partner.born, who: partner, title: partner.female ? 'Their mother' : 'Their father' });
+      labels.push({ x: beside, year: partner.born, who: partner, title: partner.female ? 'Their mother' : 'Their father', size: 11 });
     }
     const middle = partner ? beside / 2 : 0;
     const from = middle - ((own.length - 1) * SIDE) / doubling / 2;
@@ -422,7 +431,7 @@ function chart() {
       const x = from + (i * SIDE) / doubling;
       line(x, who.born, x, knot, tint(who.c, 0.35));
       dot(x, who, 8, -1);
-      labels.push({ x, year: who.born, who, title: `${who.female ? 'Daughter' : 'Son'}${shared[i] ? '' : '*'}` });
+      labels.push({ x, year: who.born, who, title: `${who.female ? 'Daughter' : 'Son'}${shared[i] ? '' : '*'}`, size: 8 });
     });
     line(from, knot, from + ((own.length - 1) * SIDE) / doubling, knot, tint(root.c, 0.35));
     if (children.length > own.length) more.push({ x: from + (own.length * SIDE) / doubling, year: own.at(-1)!.born, text: `and ${children.length - own.length} more` });
@@ -726,7 +735,10 @@ function draw() {
   const swell = (pose.years / NEAREST) ** 0.35 * gone;
   links.frame(frame(pose.family * (folded && pose.fold > 0.5 ? 0.8 : climb !== null ? 0.5 : 1), (across / doubling) * swell, 0.5, { ...flat, until: pose.reach }));
   repeats.frame(frame(folded ? pose.fold : 0, 0.8 / room.height, 1, flat));
-  dots.frame(frame(pose.family, (across / doubling) * swell, 0.7, { ...flat, until: pose.reach }));
+  // Coming closer, people grow with the distances between them, until they are large enough: then even the smallest can be seen.
+  const grown = Math.min(1, view?.away ?? 1) ** -0.4;
+  figure = ((across / doubling) * swell * grown * thick * room.height) / (view?.away ?? 1);
+  dots.frame(frame(pose.family, (across / doubling) * swell * grown, 0.7, { ...flat, until: pose.reach, most: LARGEST }));
 
   face.visible = pose.face > 0.01 && heightOf(MAP_YEAR) > -0.4;
   if (face.visible) {
@@ -760,7 +772,7 @@ function draw() {
   drawAdam(frame);
   drawCouple(frame);
 
-  const special: Dot[] = [];
+  const special: Figure[] = [];
   if (line && family) {
     const mark = (list: Someone[], places: [number, number][], i: number) => {
       const [x, y] = onRoute(list, places, list[i].born);
@@ -774,7 +786,7 @@ function draw() {
         if (friend && shown > 0.3 && pose.tip <= friend.line[friend.at].born) mark(line, family.places, friend.ofRoot);
       }
       if (story.at >= CLIMBING && (at < line.length - 1 || shot.eve < 0.62)) mark(line, family.places, at);
-      if (story.at >= CLIMBING && special.length) special.at(-1)!.size = 1.5;
+      if (story.at >= CLIMBING && special.length) special.at(-1)!.size = 1.2;
       // The first few mothers can be told apart.
       if (pose.family > 0.1) for (let i = 1; i < Math.min(at, family.rows.length); i++) mark(line, family.places, i);
     } else mark(line, family.places, at);
@@ -786,25 +798,49 @@ function draw() {
       mark(line, family.places, Math.max(0, line.indexOf(chosen)));
     }
   }
-  // Before the climb Eve is a dot far above the map, with nothing that leads to her.
+  // Before the climb Eve is a figure far above the map, with nothing that leads to her.
   const alone = story && story.at <= PARENTS ? smooth(930, 1080, span) * shot.ring : 0;
   if (alone > 0 && family?.toEve) {
     special.length = 0;
     const [x, y] = evePlace();
     special.push({ at: [x, eve.born, -y], colour: colourOf(lines.eve.c), female: true, size: 1.2 });
   }
-  // On the map with real outlines Priyanka is a dot, once her family is too small to be seen.
-  const dot = story ? pose.face * pose.land * smooth(520, 880, span) : 0;
-  if (dot > 0) {
-    special.length = 0;
-    special.push({ at: [here.x, MAP_YEAR, -here.y], colour: INK, female: true, size: 0.8 * dot });
-  }
   marks.set(special);
-  marks.frame(frame(dot > 0 ? 1 : Math.max(pose.line, alone), 7 / room.height, dot > 0 ? 1 : 6));
+  marks.frame(frame(Math.max(pose.line, alone), MARKED / room.height, 6));
+  drawThree(frame, (across / doubling) * swell * grown);
   renderer.render(scene, camera);
   $('#to-view').hidden = !view || returning;
   if (story) writeStory();
   else write();
+}
+
+/** The three people of the story, each on their hexagon. Priyanka is one figure from the first picture on: in her family, on both maps and at the end of her line. */
+function drawThree(frame: (strength: number, width: number, least: number, more?: Partial<Frame>) => Frame, inFamily: number) {
+  const list: Figure[] = [];
+  const add = (id: Id, own: number, [x, y]: [number, number], height: number, size: number, shown: number) => {
+    // Heights are upside down in a drawing whose years are scene units.
+    if (shown > 0.01) list.push({ at: [(x - pose.centre[0]) * pose.map, -height, -(y - pose.centre[1]) * pose.map], colour: colourOf(id.c), female: id !== JOAO, own, size, pale: 1 - shown });
+  };
+  if (story && family) {
+    const today = heightOf(MAP_YEAR);
+    const { x, y } = homeNow();
+    const near = smooth(0, 0.2, pose.family);
+    const size = MARKED / room.height;
+    const here = Math.max(near, pose.line, shot.adam, shot.sample, pose.face * (1 - pose.world)) * (1 - smooth(0, 0.6, shot.merge));
+    // Rosa and João live so close to each other that they have to step aside.
+    const aside = (0.95 * size * (view?.away ?? 1) ** 0.6 * Math.min(pose.pair, pose.third)) / pose.map;
+    const [rosas, joaos] = [rosa?.places[0] ?? [0, 0], joao?.places[0] ?? [0, 0]];
+    add(ROSA, 2, [rosas[0] - aside, rosas[1]], today, size, rosa ? pose.pair : 0);
+    add(JOAO, 3, [joaos[0] + aside, joaos[1]], today, size, joao ? pose.third : 0);
+    add(PRIYANKA, 1, [x, y], lerp(today, heightOf(people.person(PRIYANKA).born), near), lerp(size, Math.max(size, ROOT * inFamily), near), here);
+  }
+  // The ancestor to whom several branches of the tree lead.
+  if (folded && pose.fold > 0.01) {
+    const [x, z] = chartAt();
+    list.push({ at: [x + folded.x * pose.chart, -heightOf(folded.who.born), z], colour: colourOf(folded.who.c), female: folded.who.female, size: MARKED / room.height, pale: 1 - pose.fold });
+  }
+  three.set(list);
+  three.frame(frame(1, 1, 3, { centre: [0, 0], scale: 1, year: 0, tall: 1, bend: 0, most: LARGEST }));
 }
 
 /** A picture made for one step, with the height of the page as its unit, stands in the scene where that step is taken. */
@@ -870,7 +906,7 @@ function drawAdam(frame: (strength: number, width: number, least: number, more?:
   const late = smooth(0.8, 1, strength) * far;
   adamBand.frame(frame(late, 13 / room.height, 0));
   adamLine.frame(frame(smooth(0.3, 0.45, strength) * far, 1.6 / room.height, 1.5));
-  adamDots.frame(frame(smooth(0.2, 0.5, strength) * (shot?.couple > 0.02 ? far : 1), 8 / room.height, 6));
+  adamDots.frame(frame(smooth(0.2, 0.5, strength) * (shot?.couple > 0.02 ? far : 1), MARKED / room.height, 6));
 }
 
 /** Adam's family as a sketch: his line runs through sons, hers through daughters, and hers ends. */
@@ -881,7 +917,7 @@ const COUPLE_AT = {
   const [red, blue] = [colourOf(lines.eve.c), continentColour(2)];
   const pale = INK.clone().lerp(GROUND, 0.72);
   const strokes: Stroke[] = [];
-  const list: Dot[] = [];
+  const list: Figure[] = [];
   type Spot = readonly [number, number];
   const line = (a: Spot, b: Spot, width: number, colour: THREE.Color) =>
     strokes.push({ a: [a[0], ADAM_BORN.dot + a[1], 0, width], b: [b[0], ADAM_BORN.dot + b[1], 0, width], colour });
@@ -926,7 +962,7 @@ function drawEve(frame: (strength: number, width: number, least: number, more?: 
     const line = (x0: number, y0: number, x1: number, y1: number, width: number, c = colour) =>
       strokes.push({ a: [x0, y0, 0, width], b: [x1, y1, 0, width], colour: c });
     // In the village she is drawn there, on her way to her place among the others.
-    const list: Dot[] = shot.village > 0 ? [] : [{ at: [0, eve.born, 0], colour: colourOf(lines.eve.c), female: true, size: 26 }];
+    const list: Figure[] = shot.village > 0 ? [] : [{ at: [0, eve.born, 0], colour: colourOf(lines.eve.c), female: true, size: 26 }];
     const { mother, daughters } = eveFamily;
     if (mother) {
       line(0, eve.born, 0, mother.born, 1.2);
@@ -1066,20 +1102,25 @@ const name = (x: number, y: number, title: string, below: string, kind = '', for
 };
 
 
+/** Pixels per unit of size in the family tree, as it is drawn now. */
+let figure = 1;
+const radiusOf = (size: number) => Math.min(LARGEST, size * figure);
 /** Names for the relatives, nearest first, back to a year. */
 function nameFamily(root: Someone, reach: number) {
   // People's marks need their room too.
-  for (const { x, year } of labels) {
+  for (const { x, year, size } of labels) {
     const [px, py] = chartSpot(x, year);
-    if (year >= reach) used.push({ x: px, y: py, w: 18, h: 18 });
+    const r = radiusOf(size);
+    if (year >= reach) used.push({ x: px, y: py - ((OVER - UNDER) / 2) * r, w: 1.6 * r, h: (OVER + UNDER) * r });
   }
   for (const l of labels.slice().sort((a, b) => Math.abs(a.year - root.born) - Math.abs(b.year - root.born))) {
     if (l.year < reach) continue;
     const [px, py] = chartSpot(l.x, l.year);
+    const under = py + UNDER * radiusOf(l.size);
     const born = isAlive(root) ? `Born ${Math.round(root.born)}` : `Born ${about(root.born)}`;
-    if (l.who !== root) name(px, py + 11, l.title, lifeShort(l.who));
-    else if (same(root, PRIYANKA)) name(px, py + 17, 'Priyanka', born.toLowerCase(), 'main', true);
-    else name(px, py + 15, born, lifeOf(root), 'main', true);
+    if (l.who !== root) name(px, under + 2, l.title, lifeShort(l.who));
+    else if (same(root, PRIYANKA)) name(px, under + 3, 'Priyanka', born.toLowerCase(), 'main', true);
+    else name(px, under + 3, born, lifeOf(root), 'main', true);
   }
   for (const m of more) {
     const [px, py] = chartSpot(m.x, m.year);
@@ -1151,15 +1192,15 @@ function write() {
     name(px, py + 9, '', isAlive(root) ? `born ${Math.round(root.born)}` : `born ${about(root.born)}`);
     if (folded && innerWidth > 760) {
       const [fx, fy] = chartSpot(folded.x, folded.who.born);
-      name(fx, fy - 26, `The same ${folded.who.female ? 'woman' : 'man'}, ${folded.places} times`, '', 'light');
+      name(fx, fy - 42, `The same ${folded.who.female ? 'woman' : 'man'}, ${folded.places} times`, '', 'light');
     }
   }
   if (pose.world > 0.5 || climb !== null) {
     const mark = (i: number, title: string, below: string) => {
       const [px, py] = toScreen(...onLine(i));
       // Beside the mark if the heading is in the way.
-      if (py - 44 < room.top) name(px + 74, py - 14, title, below, 'main', true);
-      else name(px, py - 44, title, below, 'main', true);
+      if (py - 58 < room.top) name(px + 78, py - 22, title, below, 'main', true);
+      else name(px, py - 58, title, below, 'main', true);
     };
     if (climb !== null) mark(at, at === line.length - 1 && family.toEve ? 'Eve' : at === 0 ? (same(root, PRIYANKA) ? 'Priyanka' : 'One person') : at < 4 ? RELATION[at][0] : `${count(at)} mothers back`, about(line[at].born));
     else {
@@ -1425,8 +1466,10 @@ function personAt(px: number, py: number): Spot | null {
   let [best, least] = [null as Spot | null, COARSE ? 26 : 16];
   for (const spot of spots) {
     const [x, y] = chartSpot(spot.x, spot.who.born);
-    // Words belong to the person above them.
-    const away = Math.hypot(x - px, zoom < 0.13 && py > y ? Math.max(0, py - y - 34) : y - py);
+    const r = radiusOf(spot.size);
+    // Anywhere on the figure, and the words below it.
+    const [head, feet] = [y - (OVER - 0.6) * r, y + UNDER * r + (zoom < 0.13 ? 34 : 0)];
+    const away = Math.hypot(Math.max(0, Math.abs(x - px) - 0.5 * r), py - clamp(py, head, feet));
     if (away < least) [best, least] = [spot, away];
   }
   return best;
@@ -1443,7 +1486,7 @@ function lineAt(px: number, py: number): { mother: Someone } | { id: Id } | null
     if (away < least) [mother, least] = [i, away];
   }
   const [ex, ey] = toScreen(...onLine(line.length - 1));
-  if (Math.hypot(ex - px, ey - py) < 18) return { mother: line.at(-1)! };
+  if (Math.hypot(ex - px, py - clamp(py, ey - (OVER - 0.6) * MARKED, ey)) < 18) return { mother: line.at(-1)! };
   if (mother > 0) return { mother: line[mother] };
   if (pose.world < 0.5) return null;
   let [found, near] = [-1, 12];
@@ -1804,7 +1847,7 @@ function writeStory() {
   }
   if (shot.fold > 0.7 && folded) {
     const [px, py] = chartSpot(folded.x, folded.who.born);
-    name(px, py - 26, `The same ${folded.who.female ? 'woman' : 'man'}, ${folded.places} times`, '', 'main', true);
+    name(px, py - 42, `The same ${folded.who.female ? 'woman' : 'man'}, ${folded.places} times`, '', 'main', true);
   }
   if (pose.family > 0.1 && pose.family < 0.35 && arrived) {
     for (let i = 0; i < rows.length; i++) {
@@ -1815,7 +1858,7 @@ function writeStory() {
   }
   const pin = (place: [number, number], title: string, below = '', aside = 0) => {
     const [px, py] = mapSpot(place, MAP_YEAR);
-    name(px + aside, py + 9, title, below, 'main pin', true);
+    name(px + aside, py + 12, title, below, 'main pin', true);
   };
   if (shot.eve < 0.05 && shot.ring > 0.7 && (at < CLIMBING || arrived) && at >= HEXAGON) {
     pin(places[0], 'Priyanka', at === ROSA_STEP ? `born ${Math.round(root.born)}, India` : '');
@@ -1838,7 +1881,7 @@ function writeStory() {
   }
   if (shot.sample > 0.8) {
     const [px, py] = mapSpot(places[0], MAP_YEAR);
-    name(px, py + 12, 'Priyanka', '', 'main', true);
+    name(px, py + 13, 'Priyanka', '', 'main', true);
   }
   if ((at === SIZED || (at >= CROSSINGS && at <= BRIDGE)) && arrived) middles.forEach((spot, c) => {
     if (at !== SIZED && !continents[c].endsWith('America')) return;
@@ -1848,8 +1891,8 @@ function writeStory() {
   const mark = (year: number, place: [number, number, number], title: string) => {
     const [px, py] = toScreen(...place);
     // Beside it if the words of the step are in the way.
-    if (py - 54 < room.top - 12) name(px + (innerWidth > 760 ? 92 : 82), py - 17, title, about(year), 'main', true);
-    else name(px, py - 54, title, about(year), 'main', true);
+    if (py - 62 < room.top - 12) name(px + (innerWidth > 760 ? 92 : 82), py - 17, title, about(year), 'main', true);
+    else name(px, py - 62, title, about(year), 'main', true);
   };
   if (at < SIZED && at > 0 && arrived) pin([homeNow().x, homeNow().y], 'Priyanka', at === LAND ? 'India' : '');
   if (at === GRANDMOTHER && t > 0.8) {
@@ -1879,12 +1922,12 @@ function writeStory() {
   }
   if (shot.village > 0.8 && at >= BESIDE && at <= TALLY) {
     const spot = (founder: number) => {
-      const { x, y } = picture.founder(founder);
-      return framedSpot(theSteps()[BESIDE].shot, x, y);
+      const { x, y, size } = picture.founder(founder);
+      return [...framedSpot(theSteps()[BESIDE].shot, x, y), size];
     };
     const over = (founder: number, title: string, below = '', kind = 'main', aside = 0) => {
-      const [px, py] = spot(founder);
-      name(px + aside, py - (title && below ? 52 : 36), title, below, kind, true);
+      const [px, py, size] = spot(founder);
+      name(px + aside, py - OVER * size - (title && below ? 37 : 21), title, below, kind, true);
     };
     const wide = room.width > 800;
     if (at === TALLY && t > 0.6 && wide) roles.ofAll.forEach((all, f) => over(f, f === roles.eve ? 'Eve' : '', all ? 'everyone' : 'no one', f === roles.eve ? 'main' : ''));

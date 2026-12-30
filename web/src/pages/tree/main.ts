@@ -11,7 +11,8 @@ import { buildSteps } from '../../model/steps.ts';
 import { buildTree } from '../../model/tree.ts';
 import { HexField } from '../../render/hexes.ts';
 import { continentColour, GROUND, INK } from '../../render/palette.ts';
-import { Dots, Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
+import { Figures } from '../../render/figures.ts';
+import { Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
 import { Trunk } from '../../render/trunk.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
 
@@ -98,7 +99,7 @@ scene.add(stand);
 /** Eve stands on the trunk, Adam on a dashed line below it: he lived before the first estimate of how many people there were. */
 const eveBorn = people.person(lines.eve).born;
 const [rootX, rootY] = tree.place;
-const [band, root, marks] = [new Strokes(true, true), new Strokes(true), new Dots()];
+const [band, root, marks] = [new Strokes(true, true), new Strokes(true), new Figures()];
 marks.mesh.renderOrder = 6;
 scene.add(band.mesh, root.mesh, marks.mesh);
 {

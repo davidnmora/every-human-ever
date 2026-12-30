@@ -19,13 +19,15 @@ export type Frame = {
   /** Widths are in scene units times this, but never less than so many pixels. */
   width: number;
   least: number;
+  /** Figures are never larger than so many pixels, if given. */
+  most?: number;
   /** Nothing further back than this is drawn. */
   until?: number;
   /** How far the pieces that are not marked fade behind those that are, 0 to 1. */
   single?: number;
 };
 
-const place = /* glsl */ `
+export const place = /* glsl */ `
   uniform vec2 uCentre;
   uniform float uScale;
   uniform vec2 uYears;    // year at height 0, height of a year
@@ -46,7 +48,7 @@ const place = /* glsl */ `
     return vec3((at.x - uCentre.x) * uScale, height * uYears.y, (at.z - uCentre.y) * uScale);
   }
 `;
-const uniforms = () => ({
+export const uniforms = () => ({
   uCentre: { value: new THREE.Vector2() },
   uScale: { value: 1 },
   uYears: { value: new THREE.Vector2() },
@@ -54,6 +56,7 @@ const uniforms = () => ({
   uPixel: { value: 0 },
   uWidth: { value: 1 },
   uLeast: { value: 1 },
+  uMost: { value: 1e9 },
   uStrength: { value: 1 },
   uUntil: { value: -1e9 },
   uSingle: { value: 0 },
@@ -62,7 +65,7 @@ const uniforms = () => ({
   uSize: { value: new THREE.Vector2(1, 1) },
 });
 
-function apply(mesh: THREE.Mesh, frame: Frame) {
+export function apply(mesh: THREE.Mesh, frame: Frame) {
   const { uniforms: u } = mesh.material as THREE.ShaderMaterial;
   u.uCentre.value.set(...frame.centre);
   u.uScale.value = frame.scale;
@@ -71,6 +74,7 @@ function apply(mesh: THREE.Mesh, frame: Frame) {
   u.uPixel.value = frame.pixel;
   u.uWidth.value = frame.width;
   u.uLeast.value = frame.least;
+  u.uMost.value = frame.most ?? 1e9;
   u.uStrength.value = frame.strength;
   u.uUntil.value = Math.max(-1e9, frame.until ?? -1e9);
   u.uSingle.value = frame.single ?? 0;
@@ -171,88 +175,6 @@ export class Strokes {
     geometry.setAttribute('aMark', new THREE.InstancedBufferAttribute(marks, 1));
     geometry.setAttribute('aColour', new THREE.InstancedBufferAttribute(colour, 3, true));
     geometry.instanceCount = strokes.length;
-  }
-
-  frame(frame: Frame) {
-    apply(this.mesh, frame);
-  }
-}
-
-export type Dot = { at: [number, number, number]; colour: THREE.Color; female: boolean; size: number; /** 0: full colour, 1: gone. */ pale?: number };
-
-/** People, as in any family tree: circles for women, squares for men. */
-export class Dots {
-  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
-
-  constructor() {
-    const geometry = new THREE.InstancedBufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3));
-    geometry.setIndex([0, 1, 2, 2, 1, 3]);
-    geometry.instanceCount = 0;
-    const material = new THREE.ShaderMaterial({
-      uniforms: uniforms(),
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      vertexShader: /* glsl */ `
-        ${place}
-        attribute vec4 aAt;     // place, and size
-        attribute vec4 aLook;   // colour, 1 for women
-        attribute float aPale;
-        varying float vPale;
-        varying vec3 vColour;
-        varying vec2 vAt;
-        varying float vFemale;
-        varying float vRim;
-        uniform float uUntil;
-        void main() {
-          vec4 view = viewMatrix * vec4(stand(aAt.xyz), 1.0);
-          float unit = uPixel * -view.z;
-          float r = max(aAt.w * uWidth, uLeast * unit);
-          // A square of the same area as the circle.
-          view.xy += position.xy * r * (aLook.w > 0.5 ? 1.0 : 0.886);
-          vRim = r > 4.0 * unit ? 1.7 * unit / r : 0.0;
-          vColour = aLook.rgb;
-          vAt = position.xy;
-          vFemale = aLook.w;
-          vPale = aPale;
-          gl_Position = aAt.y < uUntil ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * view;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uGround;
-        uniform vec3 uInk;
-        uniform float uStrength;
-        varying vec3 vColour;
-        varying vec2 vAt;
-        varying float vFemale;
-        varying float vRim;
-        varying float vPale;
-        void main() {
-          float d = vFemale > 0.5 ? length(vAt) : max(abs(vAt.x), abs(vAt.y));
-          if (d > 1.0) discard;
-          vec3 colour = d > 1.0 - vRim ? uInk : vColour;
-          gl_FragColor = vec4(mix(uGround, colour, uStrength * (1.0 - vPale)), 1.0);
-        }
-      `,
-    });
-    this.mesh = new THREE.Mesh(geometry, material);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 4;
-  }
-
-  set(dots: Dot[]) {
-    const { geometry } = this.mesh;
-    const [at, look] = [new Float32Array(dots.length * 4), new Uint8Array(dots.length * 4)];
-    dots.forEach((dot, i) => {
-      at.set([...dot.at, dot.size], 4 * i);
-      look.set([dot.colour.r * 255, dot.colour.g * 255, dot.colour.b * 255, dot.female ? 255 : 0], 4 * i);
-    });
-    geometry.dispose();
-    geometry.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
-    geometry.setAttribute('aPale', new THREE.InstancedBufferAttribute(Float32Array.from(dots, (dot) => dot.pale ?? 0), 1));
-    geometry.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 4, true));
-    geometry.instanceCount = dots.length;
   }
 
   frame(frame: Frame) {

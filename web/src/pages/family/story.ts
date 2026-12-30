@@ -184,7 +184,7 @@ export function script(f: Facts): Step[] {
     const full = heightAt(NEAREST_TOP) / 0.64;
     const map = Math.max(1, heightAt(top) / 0.9 / full) ** (SHRINK - 1);
     const foot = 0.04 + 0.13 * map;
-    const span = Math.max(full, heightAt(top) / (0.985 - foot));
+    const span = Math.max(full, heightAt(top) / (0.965 - foot));
     return { bend: BEND, foot: -span * foot, span, map: oblique * map };
   };
   const fit = (box: Box, share: number) => share * Math.min(f.aspect / box.w, 1 / box.h);
@@ -304,7 +304,7 @@ export function script(f: Facts): Step[] {
     sample: {
       shot: { ...above, x: homeX, y: homeY, map: 0.8 * Math.min(f.aspect / 1.8, 1 / 2.1), ring: 0, sample: 1 }, seconds: 4,
       text: 'Now let’s do this for the whole world. Billions of lines are too many to draw, so we take <b>one person from each hexagon</b>: one out of <b>every million</b>. Priyanka stands for hers. The others have maternal lines, too. We just <b>don’t draw them</b>.',
-      note: 'Each small dot is 1,000 people.',
+      note: 'Each small figure is 1,000 people.',
     },
     merging: {
       shot: { ...close, bend: BEND, foot: -ABOVE_SPAN / 2, span: ABOVE_SPAN, family: 0, merge: 1 }, seconds: 3,
@@ -338,7 +338,7 @@ export function script(f: Facts): Step[] {
     },
     climb: {
       shot: { ...aside, ...upTo(top), line: 1, tip: f.eveBorn, world: 1, cursor: f.eveBorn }, seconds: 12,
-      text: '<b>One line is left</b>, and it ends in a single dot: <b>one woman</b>.',
+      text: '<b>One line is left</b>, and it ends in <b>one woman</b>.',
     },
     eve: {
       shot: besideEve,

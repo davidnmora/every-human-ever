@@ -1,6 +1,7 @@
 import { MAP_YEAR } from '../../model/places.ts';
 import { continentColour, GROUND, INK } from '../../render/palette.ts';
-import { Dots, Strokes, type Dot, type Frame, type Stroke } from '../../render/strokes.ts';
+import { Figures, type Figure } from '../../render/figures.ts';
+import { Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
 
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -19,7 +20,7 @@ const people = (k: Knot): number => (k.from.length ? k.from.reduce((sum, child) 
 
 export class MergingPicture {
   readonly strokes = new Strokes(true);
-  readonly dots = new Dots();
+  readonly dots = new Figures();
   labels: { x: number; y: number; text: string }[] = [];
   private wide = 0;
 
@@ -41,7 +42,7 @@ export class MergingPicture {
   private build(wide: number) {
     const colour = continentColour(1);
     const strokes: Stroke[] = [];
-    const dots: Dot[] = [];
+    const dots: Figure[] = [];
     this.labels = [];
     const width = (n: number) => 3.2 * Math.sqrt(n);
     const add = (knot: Knot, up: Knot | null) => {
@@ -63,27 +64,24 @@ export class MergingPicture {
   }
 }
 
-/** The million people of a hexagon: a dot for every thousand, and the one whose line is followed. */
+/** The million people of a hexagon: a small figure for every thousand. */
 export class SamplePicture {
-  readonly dots = new Dots();
-  readonly her = new Dots();
+  readonly dots = new Figures();
   private at = '';
 
   constructor() {
     this.dots.mesh.renderOrder = 7;
-    this.her.mesh.renderOrder = 8;
   }
 
   draw(shown: number, home: [number, number], frame: (strength: number, width: number, least: number) => Frame) {
     const strength = smooth(0.5, 1, shown);
     if (strength > 0 && this.at !== home.join()) this.build(home);
     this.dots.frame(frame(strength, 0.0032, 1));
-    this.her.frame(frame(strength, 0.012, 4));
   }
 
   private build([x, y]: [number, number]) {
     this.at = [x, y].join();
-    const dots: Dot[] = [];
+    const dots: Figure[] = [];
     const colour = GROUND.clone().lerp(INK, 0.06);
     // Evenly spread, like the seeds of a sunflower, and cut to the hexagon.
     for (let i = 1; dots.length < 1000; i++) {
@@ -94,6 +92,5 @@ export class SamplePicture {
       if (i > 3000) break;
     }
     this.dots.set(dots);
-    this.her.set([{ at: [x, MAP_YEAR, -y], colour: INK, female: true, size: 1 }]);
   }
 }
