@@ -35,6 +35,12 @@ export type Lines = LinesHead & {
 
 export const PER_UNIT = 64;
 
+/**
+ * Other draws of the maternal lines, to show how much is luck: lines-1.bin and so on. They were not picked by eye: these are the first
+ * four, counting from 1, that miss at most two of the targets in data/descent/targets.csv, and none that is marked `high`.
+ */
+export const OTHERS = [1, 4, 5, 10];
+
 /** Years at which places on a maternal line are given, latest first: close together where people crossed oceans, then every 1,000. */
 export function lineYears(until: number): number[] {
   const years = [];

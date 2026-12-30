@@ -131,6 +131,8 @@ The shares are fitted: least squares moves each movement of `moves.csv` within i
 
 ## lines.json (version 2) and lines.bin
 
+`lines-1`, `-4`, `-5` and `-10` (`OTHERS` in `web/src/model/lines.ts`) have the same form: other draws of the maternal lines, for "Show another possible history".
+
 The maternal lines of one living person per hexagon of the 2025 map, back to Eve. Written by `web/scripts/lines.ts`, which
 uses the same code as the site, so it must be run again when `people.json`, `descent.json`, `layout.bin` or the rules
 below change. The people of the story (`web/src/pages/family/people.ts`) always have a line.

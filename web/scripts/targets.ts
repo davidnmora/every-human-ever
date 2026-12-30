@@ -13,7 +13,9 @@ import { countries, descent, layout, people, population, trace, years } from './
 const ROOT = new URL('../../data/descent/', import.meta.url);
 const paternal = process.argv.includes('--fathers');
 const history = Number(process.argv[2]) || (paternal ? FATHERS : HISTORY);
-const families = paternal ? new Families(people, descent, HISTORY, history) : new Families(people, descent, history);
+/** Fathers depend on who the mothers are: `--mothers=N` takes those of another history. */
+const mothers = Number(process.argv.find((a) => a.startsWith('--mothers='))?.slice(10)) || HISTORY;
+const families = paternal ? new Families(people, descent, mothers, history) : new Families(people, descent, history);
 const parentOf = (id: Id) => (paternal ? families.father(id) : families.mother(id));
 const TARGETS = paternal ? 'targets-fathers.csv' : 'targets.csv';
 

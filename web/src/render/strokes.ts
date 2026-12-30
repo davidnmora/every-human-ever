@@ -27,9 +27,17 @@ export type Frame = {
   since?: number;
   /** How far lines are light instead of in their own colour, for the night. */
   lit?: number;
+  /** How far lines get paler and softer the longer ago they are, because less is known: 0 to 1. */
+  vague?: number;
   /** How far the pieces that are not marked fade behind those that are, 0 to 1. */
   single?: number;
 };
+
+/** Years ago until which lines are clear, and from which on they are as vague as they get. */
+const [CLEAR, VAGUEST] = [500, 60_000];
+
+/** The same as in the shader below. */
+export const vagueness = (year: number) => Math.min(1, Math.log(Math.max(1, (MAP_YEAR - year) / CLEAR)) / Math.log(VAGUEST / CLEAR));
 
 export const place = /* glsl */ `
   uniform vec2 uCentre;
@@ -66,6 +74,7 @@ export const uniforms = () => ({
   uSingle: { value: 0 },
   uSince: { value: 1e9 },
   uLit: { value: 0 },
+  uVague: { value: 0 },
   uGround: { value: GROUND },
   uInk: { value: INK },
   uSize: { value: new THREE.Vector2(1, 1) },
@@ -86,11 +95,12 @@ export function apply(mesh: THREE.Mesh, frame: Frame) {
   u.uSingle.value = frame.single ?? 0;
   u.uSince.value = frame.since ?? 1e9;
   u.uLit.value = frame.lit ?? 0;
+  u.uVague.value = frame.vague ?? 0;
   mesh.visible = frame.strength > 0.004;
 }
 
 /** One piece of a line: x, year, depth, width at both ends, and its colour. */
-export type Stroke = { a: [number, number, number, number]; b: [number, number, number, number]; colour: THREE.Color; marked?: boolean };
+export type Stroke = { a: [number, number, number, number]; b: [number, number, number, number]; colour: THREE.Color; marked?: boolean; /** How vague it is, 0 to 1, where that cannot be told from its years. */ faint?: number };
 
 /** Many straight pieces of line, with round ends so that they join up. */
 export class Strokes {
@@ -118,10 +128,13 @@ export class Strokes {
         attribute vec4 aTo;
         attribute vec3 aColour;
         attribute float aMark;
+        attribute float aFaint;
         uniform float uUntil;
         uniform float uSingle;
         uniform float uSince;
         uniform float uLit;
+        uniform float uVague;
+        varying float vVague;
         varying float vDown;
         varying vec3 vColour;
         varying vec3 vAt;       // along in radii, across, length in radii
@@ -148,6 +161,8 @@ export class Strokes {
           vUp = mix(up(aFrom.y), up(aTo.y), position.x) - up(uUntil);
           vDown = uSince > 1e8 ? 1.0 : mix(up(aFrom.y), up(aTo.y), position.x) - up(uSince);
           vColour = mix(aColour, vec3(0.95, 0.97, 0.96), uLit);
+          // The last centuries are known best; from about 60,000 years ago on nothing gets much vaguer.
+          vVague = aFaint + uVague * clamp(log(max(1.0, (${MAP_YEAR.toFixed(1)} - mix(aFrom.y, aTo.y, position.x)) / ${CLEAR.toFixed(1)})) / log(${(VAGUEST / CLEAR).toFixed(1)}), 0.0, 1.0);
           // Lines thinner than the least width are paler instead.
           vSolid = clamp(0.45 + 0.55 * wanted / (uLeast * unit), 0.0, 1.0);
           vSolid *= mix(1.0 - 0.86 * uSingle, 1.0, aMark);
@@ -169,13 +184,15 @@ export class Strokes {
         varying float vUp;
         varying float vDown;
         varying float vSolid;
+        varying float vVague;
         void main() {
           if (vUp > 0.0 || vDown < 0.0) discard;
           float past = vAt.x < 0.0 ? vAt.x : max(0.0, vAt.x - vAt.z);
           float d = length(vec2(past, vAt.y));
           if (d > 1.0) discard;
           vec3 colour = vColour${flat ? '' : ' * (0.86 + 0.2 * sqrt(1.0 - vAt.y * vAt.y) + 0.06 * vAt.y)'};
-          gl_FragColor = vec4(mix(uGround, colour, uStrength * vSolid${core ? ' * 0.16' : ''}), 1.0);
+          float sure = (1.0 - 0.4 * vVague)${core ? '' : ' * mix(1.0, 1.0 - smoothstep(0.4, 1.0, abs(vAt.y)), 0.7 * vVague)'};
+          gl_FragColor = vec4(mix(uGround, colour, uStrength * vSolid * sure${core ? ' * 0.16' : ''}), 1.0);
         }
       `,
     });
@@ -194,6 +211,7 @@ export class Strokes {
     const { geometry } = this.mesh;
     const [from, to, colour] = [new Float32Array(strokes.length * 4), new Float32Array(strokes.length * 4), new Uint8Array(strokes.length * 3)];
     const marks = Uint8Array.from(strokes, (stroke) => Number(!!stroke.marked));
+    const faint = Float32Array.from(strokes, (stroke) => stroke.faint ?? 0);
     strokes.forEach(({ a, b, colour: c }, i) => {
       from.set(a, 4 * i);
       to.set(b, 4 * i);
@@ -203,6 +221,7 @@ export class Strokes {
     geometry.setAttribute('aFrom', new THREE.InstancedBufferAttribute(from, 4));
     geometry.setAttribute('aTo', new THREE.InstancedBufferAttribute(to, 4));
     geometry.setAttribute('aMark', new THREE.InstancedBufferAttribute(marks, 1));
+    geometry.setAttribute('aFaint', new THREE.InstancedBufferAttribute(faint, 1));
     geometry.setAttribute('aColour', new THREE.InstancedBufferAttribute(colour, 3, true));
     geometry.instanceCount = strokes.length;
   }

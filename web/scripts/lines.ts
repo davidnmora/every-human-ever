@@ -1,19 +1,22 @@
 /**
  * Saves the lines of one person per hexagon (see data/FORMAT.md). Run by `make data`.
  * `node web/scripts/lines.ts mothers` writes lines.json and lines.bin, `fathers` writes fathers.json and fathers.bin.
+ * `mothers 4` writes the lines of history 4 as lines-4.json and lines-4.bin.
  */
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { Families } from '../src/model/families.ts';
+import { Families, HISTORY } from '../src/model/families.ts';
 import { northward, PER_UNIT, ROUNDS, smoothed } from '../src/model/lines.ts';
 import { STORY_PEOPLE } from '../src/pages/family/people.ts';
 import { DATA, DEEP_YEARS, descent, people, trace, years as known } from './trace.ts';
 
 const side = process.argv[2];
 if (side !== 'mothers' && side !== 'fathers') throw new Error('which lines: mothers or fathers?');
-const { lines, eve, steps, beyond } = trace(new Families(people, descent), STORY_PEOPLE, side);
+const other = Number(process.argv[3]) || 0;
+if (other && side === 'fathers') throw new Error('other histories have maternal lines only');
+const { lines, eve, steps, beyond } = trace(new Families(people, descent, other || HISTORY), STORY_PEOPLE, side);
 const years = side === 'fathers' ? [...known, ...DEEP_YEARS] : known;
-const name = side === 'fathers' ? 'fathers' : 'lines';
+const name = side === 'fathers' ? 'fathers' : other ? `lines-${other}` : 'lines';
 
 // ---- Smooth, sort and write ----
 

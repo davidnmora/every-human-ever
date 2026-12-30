@@ -8,7 +8,7 @@ import type { DescentFile } from '../../model/descent.ts';
 import { people as words, yearLabel } from '../../model/format.ts';
 import { HEIGHT, peopleOn, SPACE } from '../../model/crowd.ts';
 import { hexX, hexY, nearestHex } from '../../model/hexgrid.ts';
-import { lineYears, parseLines, type Lines, type LinesHead } from '../../model/lines.ts';
+import { lineYears, OTHERS, parseLines, type Lines, type LinesHead } from '../../model/lines.ts';
 import { ADAM_SPOT } from '../../model/adam.ts';
 import { People, same, type Id, type PeopleFile } from '../../model/people.ts';
 import { inParts, layOver, mainland, parseOutlines, Places, type OutlinesFile } from '../../model/outlines.ts';
@@ -20,13 +20,13 @@ import { look } from '../../render/crowd.ts';
 import { Outlines } from '../../render/outlines.ts';
 import { continentColour, darken, DAY, GROUND, INK } from '../../render/palette.ts';
 import { Figures, OVER, TALL, UNDER, type Figure } from '../../render/figures.ts';
-import { Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
+import { Strokes, vagueness, type Frame, type Stroke } from '../../render/strokes.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
 import { follow as followed, neighbours, strokesOf } from './neighbours.ts';
 import { JOAO, PRIYANKA, ROSA } from './people.ts';
-import { CHAPTERS,
-  ADAM, ADAM_BORN, AGAIN, AMONG, BESIDE, blend, BRIDGE, CLIMB as CLIMBING, COUPLE, COUSINS, CROSSINGS, DOUBLING, ENDING, EVERYONE, FATHERS, GRANDMOTHER, JOAO_STEP, LAND, LAST,
-  MEETING, MERGING, MOTHERS, NARROWING, OCEANS, ORDER, onTheWay, PARENTS, PRIYANKA_STEP, prologue, ROSA_STEP, SACRED, SAMPLE, script, SIDES, sofar, SIZED, SONS, TALLY, TREE,
+import { BASIS, BLANK, CHAPTERS,
+  ADAM, ADAM_BORN, AFRICA, AGAIN, AMONG, BESIDE, blend, BRIDGE, CLIMB as CLIMBING, COUPLE, COUSINS, CROSSINGS, DOUBLING, ENDING, EVERYONE, FATHERS, GRANDMOTHER, JOAO_STEP, LAND, LAST,
+  MEETING, MERGING, MOTHERS, NARROWING, OCEANS, ORDER, onTheWay, PARENTS, PRIYANKA_STEP, prologue, ROSA_STEP, rough, SACRED, SAMPLE, script, SIDES, sofar, SIZED, SONS, TALLY, TREE,
   type Camera, type Facts, type Shot, type Step,
 } from './story.ts';
 import * as views from './view.ts';
@@ -123,7 +123,7 @@ let chosen: Someone | null = null;
 
 /** The guided story, or null when the tree is explored freely. `t` runs from 0 to 1 on the way to a step. */
 let story: { at: number; t: number; /** Null at the very start. */ from: Shot | null; /** A picture on the way. */ via?: Shot } | null = null;
-let shot: Shot;
+let shot: Shot = BLANK;
 /** The other two lines of the story, and Eve's own family. */
 let rosa: Other | null = null;
 let joao: Other | null = null;
@@ -292,9 +292,9 @@ function merged(year: number): number {
 function drawMerging(frame: (strength: number, width: number, least: number, more?: Partial<Frame>) => Frame) {
   const shown = story ? shot.merge : 0;
   const width = lerp(0.8, 2.7, smooth(0, THICKEN, shown)) / room.height;
-  trio.frame(frame(shown > 0 ? 1 : 0, width, 1.5, { until: shown > 0 ? pose.tip : 0 }));
+  trio.frame(frame(shown > 0 ? 1 : 0, width, 1.5, { until: shown > 0 ? pose.tip : 0, vague: 1 }));
   const come = smooth(THICKEN - 0.05, THICKEN + 0.05, shown);
-  few.frame(frame(come > 0 ? 1 : 0, width, 1.5, { until: come > 0 ? upTo() : 0 }));
+  few.frame(frame(come > 0 ? 1 : 0, width, 1.5, { until: come > 0 ? upTo() : 0, vague: 1 }));
   if (come > 0) {
     fewDots.set(nearby.map((l, i) => {
       const [x, y] = spotOf(l);
@@ -364,9 +364,96 @@ function strokesOfAll(lines: Lines): { strokes: Stroke[]; weight: Float64Array }
   }
   return { strokes, weight };
 }
+// ---- Other possible histories: the same rules, drawn again ----
+
+/** What one draw of everyone's maternal lines looks like, and the few numbers that the page compares. */
+type Telling = { strokes: Stroke[]; eve: { born: number; c: number; place: [number, number] }; left: number; smaller: number };
+/** The one the page tells of, and then OTHERS, once they are loaded. */
+const tellings: (Telling | undefined)[] = [];
+/** Which is shown, and which is coming. Lines fade out, change, and fade in. */
+let telling = 0;
+let nextTelling = 0;
+let fresh = 1;
+let loadingTelling: 'no' | 'yes' | 'failed' = 'no';
+const LONG_AGO = MAP_YEAR - 60_000;
+function tellingOf(lines: Lines, strokes: Stroke[], weight: Float64Array): Telling {
+  const last = lines.first[1] - 1;
+  return {
+    strokes, eve: { born: people.person(lines.eve).born, c: lines.eve.c, place: [lines.x[last], lines.y[last]] },
+    left: linesLeft(LONG_AGO, Float32Array.from(lines.joins).sort()),
+    // The last two lines are the first two in the file.
+    smaller: Math.min(weight[1], weight[0] - weight[1]),
+  };
+}
+/** Whether everyone's lines are all that there is to see, so that they can be drawn in another way. */
+const canChange = () => (story ? (story.at === AFRICA || story.at === CLIMBING) && story.t >= 1 : zoom > 0.86 && zoomGoal === null && climb === null && !coming);
+async function another() {
+  const n = (nextTelling + 1) % (OTHERS.length + 1);
+  if (loadingTelling === 'yes') return;
+  if (!tellings[n]) {
+    loadingTelling = 'yes';
+    dirty = true;
+    try {
+      const name = `lines-${OTHERS[n - 1]}`;
+      const [head, bytes] = await Promise.all([get(`${name}.json`).then((r) => r.json() as Promise<LinesHead>), get(`${name}.bin`).then((r) => gunzip(r.body!))]);
+      const lines = parseLines(head, bytes);
+      const { strokes, weight } = strokesOfAll(lines);
+      tellings[n] = tellingOf(lines, strokes, weight);
+      loadingTelling = 'no';
+    } catch (error) {
+      console.error(error);
+      loadingTelling = 'failed';
+    }
+    dirty = true;
+  }
+  // The reader may have gone on in the meantime.
+  if (!tellings[n] || !canChange()) return;
+  if (!story) choose(null);
+  nextTelling = n;
+  dirty = true;
+}
+/** Back to the one that the story tells, at once. */
+function usual() {
+  if (telling) world.set(tellings[0]!.strokes);
+  telling = nextTelling = 0;
+  fresh = 1;
+}
+/** The way from one to the next, in seconds each way. */
+const FADE = 0.45;
+function change(seconds: number) {
+  if ((telling || nextTelling) && !canChange()) usual();
+  if (telling === nextTelling && fresh >= 1) return;
+  const step = stillness.matches ? 1 : seconds / FADE;
+  if (telling !== nextTelling) {
+    fresh = Math.max(0, fresh - step);
+    if (!fresh) world.set(tellings[(telling = nextTelling)]!.strokes);
+  } else fresh = Math.min(1, fresh + step);
+  dirty = true;
+}
+let whichSaid = '';
+function writeTelling() {
+  const shown = canChange();
+  $('#histories').hidden = !shown;
+  if (!shown) return;
+  $<HTMLButtonElement>('#another').disabled = loadingTelling === 'yes';
+  const { eve, left, smaller } = tellings[nextTelling]!;
+  const branch = words(smaller * 1e6).replace('.0 ', ' ');
+  const which = `<b>History ${nextTelling + 1} of ${OTHERS.length + 1}.</b>`;
+  const text = loadingTelling === 'yes' ? 'Drawing lots again…'
+    : `${loadingTelling === 'failed' ? 'It could not be loaded. Try again. ' : ''}${which} ` + (innerWidth <= 760 ? `Eve: ${about(eve.born)}. Her smaller branch: ${branch}.` : `Eve: ${about(eve.born)}. Lines left 60,000 years ago: ${left}. Her smaller branch: ${branch} people today.`)
+      + (innerWidth > 760 && nextTelling ? ' Same rules, other luck. Nobody knows which is closest to the truth.' : '');
+  if (!story && nextTelling) {
+    $('#year').textContent = yearLabel(roundly(eve.born));
+    $('#who strong').textContent = `Eve, in history ${nextTelling + 1}`;
+    $('#life').textContent = 'Everyone’s maternal lines, drawn again';
+  }
+  if (text !== whichSaid) $('#which').innerHTML = whichSaid = text;
+}
+$('#another').addEventListener('click', another);
 {
   const { strokes, weight } = strokesOfAll(lines);
   world.set(strokes);
+  tellings[0] = tellingOf(lines, strokes, weight);
   // The last two lines meet in Eve herself.
   const ends = [weight[0] - weight[1], weight[1]];
   leadsTo = sides.map((l) => ends[l]);
@@ -819,7 +906,7 @@ function drawLine(until: number, frame: Frame) {
     i = Math.min(until, i + (i < 60 ? 1 : 7));
     const to = onLine(i);
     // Heights are upside down in a drawing whose years are scene units.
-    strokes.push({ a: [from[0], -from[1], from[2], 1], b: [to[0], -to[1], to[2], 1], colour: INK });
+    strokes.push({ a: [from[0], -from[1], from[2], 1], b: [to[0], -to[1], to[2], 1], colour: INK, faint: vagueness(family!.line[i].born) });
     from = to;
   }
   own.set(strokes);
@@ -858,13 +945,14 @@ function draw() {
   const [baseX, baseZ] = chartAt();
   const flat = { centre: [-baseX / across, -baseZ / across] as [number, number], scale: across };
   // Eve's line is as thick as a trunk; a single one is a hair.
-  world.frame(frame(pose.world * (!story && (other || climb !== null) ? 0.75 : 1), lineWidth(), 0.5, { until: pose.cursor, since: story ? shot.since : undefined, single: pose.single }));
+  world.frame(frame(pose.world * fresh * (!story && (other || climb !== null) ? 0.75 : 1), lineWidth(), 0.5, { until: telling && pose.cursor <= eve.born ? undefined : pose.cursor, since: story ? shot.since : undefined, single: pose.single, vague: 1 }));
   const line = family?.line;
   const at = reached();
-  const moms = story ? shot.moms : 1;
+  // In another history the three, and whoever is in the middle, have other mothers.
+  const moms = telling || nextTelling ? 0 : story ? shot.moms : 1;
   if (line?.length) drawLine(at, frame(pose.line * moms, 1.5 / room.height, 1.5));
-  theirs.frame(frame(pose.pair * moms, 1.5 / room.height, 1.5, { until: pose.tip, lit: night }));
-  third.frame(frame(pose.third * moms, 1.5 / room.height, 1.5, { until: pose.tip, lit: night }));
+  theirs.frame(frame(pose.pair * moms, 1.5 / room.height, 1.5, { until: pose.tip, lit: night, vague: 1 }));
+  third.frame(frame(pose.third * moms, 1.5 / room.height, 1.5, { until: pose.tip, lit: night, vague: 1 }));
   // Dots and lines shrink more slowly than the distances between them.
   const swell = (pose.years / NEAREST) ** 0.35 * gone;
   for (const [part, until] of [[links, pose.reach], [higherLinks, pose.higher]] as const) {
@@ -956,6 +1044,10 @@ function draw() {
     const [x, y] = evePlace();
     special.push({ at: [x, eve.born, -y], colour: colourOf(lines.eve.c), female: true, size: 1.2 });
   }
+  if (telling || nextTelling) {
+    const { born, c, place } = tellings[telling]!.eve;
+    special.splice(0, special.length, ...(!story || story.at === CLIMBING ? [{ at: [place[0], born, -place[1]] as [number, number, number], colour: colourOf(c), female: true, size: 1.2 }] : []));
+  }
   marks.set(special);
   marks.frame(frame(Math.max(pose.line, alone), MARKED / room.height, 6));
   drawThree(frame, (across / doubling) * swell * grown);
@@ -963,6 +1055,7 @@ function draw() {
   $('#to-view').hidden = !view || returning;
   if (story) writeStory();
   else write();
+  writeTelling();
 }
 
 /** The million people of each hexagon, who come into view close to the map. */
@@ -1055,13 +1148,13 @@ function drawAdam(frame: (strength: number, width: number, least: number, more?:
   const on = story && paternal ? 1 : 0;
   // Close to him, his family takes the place of the lines.
   const far = on * smooth(Math.log(1.2), Math.log(10), Math.log(pose.span));
-  men.frame(frame(on * shot.men * far, lineWidth(), 0.5, { until: shot.menTo, single: shot.single }));
+  men.frame(frame(on * shot.men * far, lineWidth(), 0.5, { until: shot.menTo, single: shot.single, vague: 1 }));
   const top = heightAt(shot.dadsTo);
   // Beside the maternal lines where those are shown, because both start from the same person.
   const aside = (6 * shot.moms) / room.height / pose.map;
   dads.forEach((line, i) => {
     const grown = i ? shot.dads : shot.dad;
-    line.frame(frame(grown > 0 ? far : 0, 2.7 / room.height, 2.7, { until: yearAt(top * grown), lit: night, centre: [pose.centre[0] - aside, -pose.centre[1]] }));
+    line.frame(frame(grown > 0 ? far : 0, 2.7 / room.height, 2.7, { until: yearAt(top * grown), lit: night, vague: 1, centre: [pose.centre[0] - aside, -pose.centre[1]] }));
   });
   sketched.frame(frame(on * shot.men * far, 1.6 / room.height, 1.5, { until: shot.menTo, lit: night }));
   adamBand.frame(frame(on * smooth(0.8, 1, shot.adam) * far * (1 - night), 13 / room.height, 0));
@@ -1394,7 +1487,11 @@ function write() {
       if (py - 58 < room.top) name(px + 78, py - 22, title, below, 'main', true);
       else name(px, py - 58, title, below, 'main', true);
     };
-    if (climb !== null) mark(at, at === line.length - 1 && family.toEve ? 'Eve' : at === 0 ? (same(root, PRIYANKA) ? 'Priyanka' : 'One person') : at < 4 ? RELATION[at][0] : `${count(at)} mothers back`, about(line[at].born));
+    if (nextTelling) {
+      const { born, place } = tellings[nextTelling]!.eve;
+      const [px, py] = mapSpot(place, born);
+      name(px + 78, py - 22, 'Eve', about(born), 'main', true);
+    } else if (climb !== null) mark(at, at === line.length - 1 && family.toEve ? 'Eve' : at === 0 ? (same(root, PRIYANKA) ? 'Priyanka' : 'One person') : at < 4 ? RELATION[at][0] : `${count(at)} mothers back`, about(line[at].born));
     else {
       if (other && other.ofRoot >= 0 && other.ofRoot < line.length - 1) mark(other.ofRoot, 'Here they meet', about(line[other.ofRoot].born));
       // The place where they meet matters more, if there is no room for both.
@@ -1675,6 +1772,8 @@ function personAt(px: number, py: number): Spot | null {
 }
 /** The maternal line under the pointer: a mother of the one in the middle, or someone else today. */
 function lineAt(px: number, py: number): { mother: Someone } | { id: Id } | null {
+  // Those of another history lead elsewhere than the people the page knows.
+  if (telling || nextTelling) return null;
   if (pose.line < 0.5 || !family?.line.length) return null;
   const { line } = family;
   let [mother, least] = [-1, 9];
@@ -1836,7 +1935,7 @@ function hover(x: number, y: number, kind: string) {
 // ---- The story ----
 
 /** Height on phones of the words above the picture. */
-const TALE = 204;
+const TALE = 224;
 const biggest = (box: { x: number; y: number }[]) => {
   const [xs, ys] = [box.map((h) => h.x), box.map((h) => h.y)];
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -1913,7 +2012,7 @@ function writeSteps(): Step[] {
       meet: paternal?.met.born ?? -53_000, stayed: paternal?.stayed ?? 0, left: (year) => linesLeft(year, leftOfFathers),
     },
     folded: folded && { places: folded.places, female: folded.who.female }, crossing: { back: cross.back, needed: 2 ** cross.back, alive: people.worldIn(cross.year) },
-    lines: lines.count, neighbours: nearby.length, daughters: [leadsTo[0] * 1e6, leadsTo[1] * 1e6],
+    lines: lines.count, neighbours: nearby.length,
     village: { women: COUPLES, ofAll: roles.ofAll.filter(Boolean).length, generations: GENERATIONS },
   };
   return script(facts);
@@ -2023,7 +2122,7 @@ function aliveThen(year: number): string {
 function widthKey(hollow = false): string {
   const wide = (n: number) => Math.max(1, 2 * Math.sqrt(n) * lineWidth() * room.height);
   const parts = [1, 100, 1000, 5000].map((n) => `<span><i${hollow && n > 1 ? ' class="hollow"' : ''} style="width:${wide(n).toFixed(1)}px"></i>${count(n)}</span>`);
-  return `<p class="key"><b>Lines merged into one:</b>${parts.join('')}</p>`;
+  return `<p class="key"><b>Lines merged into one${innerWidth > 760 ? ' (the paler, the less certain)' : ''}:</b>${parts.join('')}</p>`;
 }
 
 /** How to tell the two kinds of line apart. */
@@ -2034,7 +2133,7 @@ function writeStory() {
   const { at, t } = story!;
   const step = theSteps()[at];
   const climbing = at === CLIMBING && !backwards;
-  const year = clamp(pose.cursor, eve.born, MAP_YEAR);
+  const year = nextTelling ? tellings[nextTelling]!.eve.born : clamp(pose.cursor, eve.born, MAP_YEAR);
   const ending = at === MOTHERS && !backwards && t < 0.97;
   const counting = at === SAMPLE && !backwards && shot.map > 0.12;
   const rising = (at === NARROWING || at === ADAM) && !backwards && t < 0.97;
@@ -2043,10 +2142,12 @@ function writeStory() {
   const left = linesLeft(year, joinsInOrder);
   const back = Math.min(MAP_YEAR, shot.menTo);
   const [ofMen, ofWomen] = [leftOfFathers, joinsInOrder].map((joins) => linesLeft(back, joins));
-  const note = at === CLIMBING ? `<strong>${yearLabel(roundly(year))}</strong><br><strong>${count(left)}</strong> ${left === 1 ? 'line' : 'lines'} left<br>${aliveThen(year)}` : at === MOTHERS ? `<strong>${picture.left(shot.rows)}</strong> of ${COUPLES} maternal lines left` : counting ? `<strong>${count(Number(inPicture().toPrecision(1)))}</strong> people ${inPicture() < 1e6 ? 'in the picture' : 'in her hexagon'}` : rising ? `<strong>${yearLabel(roundly(back))}</strong><br><strong>${count(ofMen)}</strong> paternal ${ofMen === 1 ? 'line' : 'lines'} left<br>${count(ofWomen)} maternal ${ofWomen === 1 ? 'line' : 'lines'} left` : again ? '' : (step.note ?? '');
+  const note = at === CLIMBING ? `<strong>${yearLabel(roundly(year))}</strong><br><strong>${rough(left)}</strong> ${left === 1 ? 'line' : 'lines'} left<br>${aliveThen(year)}` : at === MOTHERS ? `<strong>${picture.left(shot.rows)}</strong> of ${COUPLES} maternal lines left` : counting ? `<strong>${count(Number(inPicture().toPrecision(1)))}</strong> people ${inPicture() < 1e6 ? 'in the picture' : 'in her hexagon'}` : rising ? `<strong>${yearLabel(roundly(back))}</strong><br><strong>${rough(ofMen)}</strong> paternal ${ofMen === 1 ? 'line' : 'lines'} left<br>${rough(ofWomen)} maternal ${ofWomen === 1 ? 'line' : 'lines'} left` : again ? '' : (step.note ?? '');
   // On phones there is room for it only where lines get thick.
-  const key = at >= (innerWidth > 760 ? EVERYONE : BRIDGE) && at <= CLIMBING ? widthKey() : at === FATHERS || at === OCEANS || at === LAST ? SIDES_KEY : at === NARROWING && !(rising && innerWidth <= 760) ? widthKey(true) : '';
-  const html = `<p>${text}</p>${note ? `<p class="${at === CLIMBING || at === MOTHERS || counting || rising ? 'left' : 'note'}">${note}</p>` : ''}${key}`;
+  const key = at >= (innerWidth > 760 ? EVERYONE : BRIDGE) && at <= CLIMBING && (innerWidth > 760 || at !== AFRICA) ? widthKey() : at === FATHERS || at === OCEANS || at === LAST ? SIDES_KEY : at === NARROWING && !(rising && innerWidth <= 760) ? widthKey(true) : '';
+  const tags = step.basis.map((b) => `<i class="basis ${b}">${BASIS[b]}</i>`).join('');
+  const numbers = at === CLIMBING || at === MOTHERS || counting || rising;
+  const html = `<p>${text}</p>${numbers || !note ? `<p class="note">${tags}</p>` : ''}${note ? `<p class="${numbers ? 'left' : 'note'}">${numbers ? '' : tags}${note}</p>` : ''}${key}`;
   if (html !== said) $('#tale').innerHTML = said = html;
   beads.forEach((bead, i) => bead.setAttribute('aria-current', String(i === at)));
   for (const { chapter, from, to } of chapters) chapter.classList.toggle('told', at >= from && at < to);
@@ -2137,7 +2238,10 @@ function writeStory() {
     const [x, y] = evePlace();
     mark(eve.born, [(x - pose.centre[0]) * pose.map, heightOf(eve.born), -(y - pose.centre[1]) * pose.map], 'Eve');
   }
-  if (at === CLIMBING && t >= 0.99) mark(eve.born, onLine(line.length - 1), 'One woman');
+  if (at === CLIMBING && nextTelling) {
+    const { born, place: [x, y] } = tellings[nextTelling]!.eve;
+    mark(born, [(x - pose.centre[0]) * pose.map, heightOf(born), -(y - pose.centre[1]) * pose.map], 'One woman');
+  } else if (at === CLIMBING && t >= 0.99) mark(eve.born, onLine(line.length - 1), 'One woman');
   else if (climbing && t > 0.04) {
     const mothers = reached();
     mark(line[mothers].born, onLine(mothers), `${count(mothers)} mothers back`);
@@ -2155,7 +2259,7 @@ function writeStory() {
       const [dx, dy] = spot(i ? EVE_SIDE : -EVE_SIDE, who.born);
       name(dx + (i ? 72 : -72), dy - 9, 'Her daughter', '', '', true);
       const foot = room.bottom - 74;
-      name(dx + (i ? 86 : -86), foot, `to ${words(leadsTo[i] * 1e6)} people`, i ? 'Priyanka is one of them' : '', '', true);
+      name(dx + (i ? 86 : -86), foot, i ? 'to most people' : 'to a smaller group', i ? 'Priyanka is one of them' : 'nearly all in Africa', '', true);
     });
   }
   if (shot.village > 0.8 && at >= BESIDE && at <= TALLY) {
@@ -2335,6 +2439,7 @@ function tick(time: number) {
     if (Math.abs(left) < 0.001) [zoom, zoomGoal] = [zoomGoal, null];
     dirty = true;
   }
+  change(dt);
   if (view && returning) {
     views.toward(view, 1 - Math.exp(-6 * dt));
     if (views.isHome(view)) [view, returning] = [null, false];

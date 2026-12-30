@@ -71,6 +71,25 @@ body:not(.story) #to-view { bottom: 210px; }
   #card { top: 40px; bottom: auto; padding: 10px 14px; }
 }
 
+/* ---- Other possible histories ---- */
+
+#histories { position: fixed; left: var(--edge); bottom: 190px; width: min(300px, 26vw); font-size: 14px; pointer-events: auto; }
+#histories[hidden] { display: none; }
+#another { padding: 8px 14px; border-radius: 4px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--quiet); background: var(--ground); }
+#another:disabled { opacity: 0.5; }
+#which { margin-top: 8px; font-variant-numeric: tabular-nums; }
+#which b { color: var(--ink); font-weight: 680; }
+.story #histories { position: static; width: auto; margin-top: 14px; }
+@media (max-width: 760px) {
+  #histories, .story #histories { position: fixed; left: 10px; right: 10px; bottom: 216px; width: auto; margin: 0; display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 1.25; }
+  .story #histories { bottom: max(8px, env(safe-area-inset-bottom)); }
+  #histories[hidden] { display: none; }
+  body:has(#histories:not([hidden])) #caption { display: none; }
+  #another { flex: none; width: 128px; padding: 6px 10px; font-size: 12.5px; line-height: 1.2; }
+  #which { margin: 0; }
+}
+@media (max-height: 520px) { #histories { display: none; } }
+
 /* ---- The story ---- */
 
 #story, #tale { display: none; }
@@ -81,6 +100,10 @@ body:not(.story) #to-view { bottom: 210px; }
 #tale { margin-top: clamp(16px, 3vh, 28px); font-size: clamp(19px, 1.65vw, 25px); line-height: 1.36; text-wrap: pretty; }
 #tale b { font-weight: 740; }
 #tale .note { margin-top: 12px; font-size: 14px; }
+/* What a step rests on: full for what is measured, outlined for estimates, dashed for our own model, as sketches are. */
+.basis { display: inline-block; margin: 0 6px 2px 0; padding: 0 6px; border: 1px solid currentcolor; border-radius: 3px; font-style: normal; font-size: 0.86em; line-height: 1.45; white-space: nowrap; }
+.basis.measured { background: var(--ink); border-color: var(--ink); color: var(--ground, #e4e9e8); }
+.basis:is(.model, .example) { border-style: dashed; }
 #tale .key { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 16px; margin-top: 14px; font-size: 14px; color: var(--quiet); font-variant-numeric: tabular-nums; }
 #tale .key b { flex-basis: 100%; font-weight: 400; }
 #tale .key span { display: flex; align-items: center; gap: 6px; }

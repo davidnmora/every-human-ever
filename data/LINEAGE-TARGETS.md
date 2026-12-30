@@ -103,7 +103,9 @@ Written 2026-12-29. The research, with how each number was checked, is in `linea
 
 ## Where the model falls short
 
-- Eve's smaller branch (L0) leads to 22 million people here. By our rough count from `lineage-research/africa.md` it is about 100 million.
+- The size of Eve's smaller branch (L0) is luck: 22 million people here, 8 million to 1.2 billion in the 18 draws. Our rough count from `lineage-research/africa.md` is about 100 million, with no published figure behind it. The site gives no number.
+- Draws differ only by luck, with the same inputs. So their spread is far smaller than the real doubt: Eve is 140,000 to 147,000 BC in all 18, but 99,000 to 197,000 years ago in the studies.
+- Maternal lines hardly merge in the last 5,000 years: 6,945 of 8,246 are left in 5000 BC. The targets `china-close` and the like accept 0, so they cannot catch it. If 0.5 percent of pairs in China met by then, as `tree.md` has it, clearly fewer would be left. The contrast with the fathers' narrowing is therefore probably too strong.
 - Pairs from one country never meet within 5,000 years in our sample, rarer than in reality; the targets for this are only upper limits.
 - Regions are blocks. Punjab and Kerala, or Quebec and Ontario, differ in reality and hardly do here; the same goes for groups within a country.
 - Some movements had to go to the edge of their range to fit (`pipeline/descent.py` lists them): Britain's part in the United States before 1790 and Africa's before 1808, for example, because our people of 1800 have children at the same rate wherever they came from.
@@ -217,6 +219,7 @@ rules in `lineage-research/BRIEF-FATHERS.md`. If it and this file differ, this f
 3. **Clans** are the men in whom today's paternal lines run (`descent/clans.csv`). The father of such a man is one of them too. The pools are far smaller than the mothers', lowest at the dates below, and grow fast afterwards. Their sizes are our own, set by trial until lines merge when they should; they are not Karmin's numbers.
 4. **The first 100,000 years are a sketch.** Our people begin 150,000 BC. Three lines are left there, and they join at published dates: 157,000 or 188,000 and 252,000 BC (`web/src/model/adam.ts`). So `adam` is put in, not found.
 5. **One of many possible histories.** Of 96 draws tried quickly and about a dozen compared in full, we use number 84 (`FATHERS` in `families.ts`), chosen by the fitted targets alone. Most draws miss three to seven: small pools leave much to luck.
+6. **It is fragile.** With the mothers of histories 1, 4, 5 and 10 instead of 18, draws 1 to 3 miss 7 to 15 of the 80 (`targets.ts 1 --fathers --mothers=4`). So the site offers other histories for the maternal lines only (`OTHERS` in `web/src/model/lines.ts`: the first four that miss at most two targets, none of them marked `high`).
 
 **Where it falls short**
 - `europe-farmers`: 6 percent instead of 27 (14 to 42). In this draw, Europe's lines from before the steppe come mostly from its hunter-gatherers.
@@ -238,7 +241,7 @@ Inputs rather than targets: Karmin 2015's effective numbers of men (their Table 
 | South Asia | 3,000 | 16,000 | 2300 BC |
 | Siberia | 1,000 | 13,000 | AD 600 |
 
-At the narrowest there were up to 17 women with descendants in the maternal lines for each man in the paternal ones; about two to one at other times. Nobody finds a matching fall in the number of men alive. Why it happened is disputed: wars between clans of men related through their fathers (Zeng 2018), or simply such clans growing unequally and splitting, without violence (Guyon 2024).
+At the narrowest the effective number of women was up to 17 times that of men, and about twice at other times. These are numbers worked out from DNA, not counts of people. Nobody finds a matching fall in the number of men alive. Why it happened is disputed: wars between clans of men related through their fathers (Zeng 2018), or simply such clans growing unequally and splitting, without violence (Guyon 2024).
 
 ## For the story
 
