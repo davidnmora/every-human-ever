@@ -60,7 +60,7 @@ export class VillagePicture {
     this.dots.frame(frame);
   }
 
-  private build({ village: come, rows, sons, tally }: Shot, aspect: number, height: number) {
+  private build({ village: come, rows, sons, tally, adam }: Shot, aspect: number, height: number) {
     const { village, cast, last } = this;
     const width = Math.min(aspect * 0.94, 1.7);
     const step = width / COUPLES;
@@ -123,6 +123,8 @@ export class VillagePicture {
               a: [from, -above, 0, 1.3], b: [lerp(from, px, grown), -lerp(above, y, grown), 0, 1.3], colour: mix(colour, pale), rank,
             });
           }
+          // On the way out of the village she goes to her place above the map; see `drawFirst` in main.ts.
+          if (adam > 0 && !r && female && slot === cast.eve) continue;
           if (grown > 0.85) list.push({ at: [px, -py, 0], colour, female, size: radius, pale });
         }
       }

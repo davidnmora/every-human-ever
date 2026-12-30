@@ -23,6 +23,10 @@ export type Frame = {
   most?: number;
   /** Nothing further back than this is drawn. */
   until?: number;
+  /** Nothing more recent than this is drawn. */
+  since?: number;
+  /** How far lines are light instead of in their own colour, for the night. */
+  lit?: number;
   /** How far the pieces that are not marked fade behind those that are, 0 to 1. */
   single?: number;
 };
@@ -60,6 +64,8 @@ export const uniforms = () => ({
   uStrength: { value: 1 },
   uUntil: { value: -1e9 },
   uSingle: { value: 0 },
+  uSince: { value: 1e9 },
+  uLit: { value: 0 },
   uGround: { value: GROUND },
   uInk: { value: INK },
   uSize: { value: new THREE.Vector2(1, 1) },
@@ -78,6 +84,8 @@ export function apply(mesh: THREE.Mesh, frame: Frame) {
   u.uStrength.value = frame.strength;
   u.uUntil.value = Math.max(-1e9, frame.until ?? -1e9);
   u.uSingle.value = frame.single ?? 0;
+  u.uSince.value = frame.since ?? 1e9;
+  u.uLit.value = frame.lit ?? 0;
   mesh.visible = frame.strength > 0.004;
 }
 
@@ -110,6 +118,9 @@ export class Strokes {
         attribute float aMark;
         uniform float uUntil;
         uniform float uSingle;
+        uniform float uSince;
+        uniform float uLit;
+        varying float vDown;
         varying vec3 vColour;
         varying vec3 vAt;       // along in radii, across, length in radii
         varying float vUp;
@@ -129,7 +140,8 @@ export class Strokes {
           float far = length(b.xy / -b.z - a.xy / -a.z) * -view.z / r;
           vAt = vec3(position.x * far + position.z, position.y, far);
           vUp = mix(up(aFrom.y), up(aTo.y), position.x) - up(uUntil);
-          vColour = aColour;
+          vDown = uSince > 1e8 ? 1.0 : mix(up(aFrom.y), up(aTo.y), position.x) - up(uSince);
+          vColour = mix(aColour, vec3(0.95, 0.97, 0.96), uLit);
           // Lines thinner than the least width are paler instead.
           vSolid = clamp(0.45 + 0.55 * wanted / (uLeast * unit), 0.0, 1.0);
           vSolid *= mix(1.0 - 0.86 * uSingle, 1.0, aMark);
@@ -144,9 +156,10 @@ export class Strokes {
         varying vec3 vColour;
         varying vec3 vAt;
         varying float vUp;
+        varying float vDown;
         varying float vSolid;
         void main() {
-          if (vUp > 0.0) discard;
+          if (vUp > 0.0 || vDown < 0.0) discard;
           float past = vAt.x < 0.0 ? vAt.x : max(0.0, vAt.x - vAt.z);
           float d = length(vec2(past, vAt.y));
           if (d > 1.0) discard;

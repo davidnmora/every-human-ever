@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { follow, meeting as meetingOf, neighbours, strokesOf } from '../pages/family/neighbours.ts';
 import { JOAO, PRIYANKA, ROSA } from '../pages/family/people.ts';
 import { BEND, EVEN, heightAt, share, yearAt } from './axis.ts';
 import { descent, families, layout, lines, people, population } from './fixtures.ts';
 import { same, type Id } from './people.ts';
+import { hexX, hexY } from './hexgrid.ts';
 import { MAP_YEAR } from './places.ts';
 
 const alive = (id: Id) => people.person(id).born + people.person(id).age > MAP_YEAR;
@@ -102,4 +104,23 @@ test('the axis can be read both ways, and its bend is without a corner', () => {
   for (const year of [2100, 2025, 1500, -12_000, -143_000]) for (const bend of [BEND, EVEN]) assert.ok(Math.abs(yearAt(heightAt(year, bend), bend) - year) < 0.01);
   assert.ok(Math.abs(heightAt(1000, EVEN) - 1025) < 0.1);
   assert.ok(Math.abs(share(1000, -1000, yearAt((heightAt(1000) + heightAt(-1000)) / 2)) - 0.5) < 1e-9);
+});
+
+test('the neighbours who show how lines merge are nine, live apart, and add up to one line of twelve', () => {
+  const today = layout.at[layout.steps.indexOf(MAP_YEAR)];
+  const spot = (l: number): [number, number] => [hexX(today.q[lines.hexagon[l]], today.r[lines.hexagon[l]]), hexY(today.r[lines.hexagon[l]])];
+  const three = [PRIYANKA, ROSA, JOAO].map(lineOf);
+  const near = neighbours(lines, three, 3, spot);
+  assert.equal(new Set([...three, ...near]).size, 12);
+  // The dates in the words come from the people themselves, those here from the lines.
+  assert.ok(Math.abs(meetingOf(lines, three[0], three[1]) - born(meeting(hers, rosas))) < 100);
+  const all = [...three, ...near];
+  const strokes = strokesOf(lines, all, 3, spot);
+  const top = strokes.reduce((a, b) => (b.b[1] < a.b[1] ? b : a));
+  const oldest = Math.min(...all.slice(1).map((l) => meetingOf(lines, three[0], l)));
+  assert.ok(all.every((l) => follow(lines, l, oldest) === follow(lines, three[0], oldest)));
+  assert.ok(Math.abs(top.b[3] ** 2 - 12) < 1e-9);
+  // Each piece goes on where another ended, or starts today.
+  const ends = new Set(strokes.map(({ b }) => b.slice(0, 3).map((v) => v.toFixed(2)).join()));
+  for (const { a } of strokes) assert.ok(a[1] === lines.years[0] || ends.has(a.slice(0, 3).map((v) => v.toFixed(2)).join()));
 });

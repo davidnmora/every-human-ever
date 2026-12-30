@@ -5,6 +5,11 @@ const srgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBCo
 
 export const GROUND = srgb('#e4e9e8');
 export const INK = srgb('#14252c');
+/** The ground by day, and that of the night in which the family story begins and ends. */
+const [DAY, NIGHT] = [GROUND.clone(), srgb('#0b161b')];
+/** Every drawing shares the one ground. */
+export const darken = (night: number) => GROUND.copy(DAY).lerp(NIGHT, night);
+export { DAY };
 
 /** In the order of `continents` in population.json. */
 export const CONTINENTS = ['#cf4a30', '#dda02b', '#2f7099', '#2b8566', '#7f9a35', '#8a559f'];

@@ -17,14 +17,17 @@ export type Question =
   /** Where someone else's maternal line meets that of the person in the middle. */
   | { ask: 'meet'; id: Id; root: Id }
   /** Eve's own family: her mother, and her daughters on the maternal lines of some people. */
-  | { ask: 'eve'; eve: Id; from: Id[] };
+  | { ask: 'eve'; eve: Id; from: Id[] }
+  /** Which of some people are women. */
+  | { ask: 'women'; ids: Id[] };
 export type Answer =
   | { got: 'line'; root: Id; line: Someone[]; places: [number, number][] }
   | { got: 'row'; root: Id; row: number; data: Row; last: boolean }
   | { got: 'siblings'; root: Id; siblings: Someone[] }
   | { got: 'children'; root: Id; children: Someone[]; partner: Someone | null; shared: boolean[] }
   | { got: 'meet'; root: Id; id: Id; line: Someone[]; places: [number, number][]; at: number; ofRoot: number }
-  | { got: 'eve'; root: Id; mother: Someone | null; daughters: Someone[] };
+  | { got: 'eve'; root: Id; mother: Someone | null; daughters: Someone[] }
+  | { got: 'women'; root: Id; women: boolean[] };
 
 let families: Families;
 let places: Places;
@@ -128,6 +131,8 @@ addEventListener('message', ({ data }: MessageEvent<Start | Question>) => {
       return know(line[line.findIndex((p) => same(p, data.eve)) - 1]);
     });
     say({ got: 'eve', root: data.eve, mother: mother && know(mother), daughters });
+  } else if (data.ask === 'women') {
+    say({ got: 'women', root: data.ids[0], women: data.ids.map((id) => families.isFemale(id)) });
   } else {
     const mine = new Map(families.motherLine(data.root).map((id, i) => [families.key(id), i]));
     const line = families.motherLine(data.id).map(know);

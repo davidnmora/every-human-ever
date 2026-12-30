@@ -24,7 +24,7 @@
 
 #to-view {
   position: fixed; z-index: 1; right: var(--edge); bottom: max(26px, env(safe-area-inset-bottom)); padding: 9px 16px;
-  color: var(--ink); background: #f6f8f7; border-radius: 4px; box-shadow: 0 2px 12px rgb(20 37 44 / 0.25); font-weight: 600; white-space: nowrap;
+  color: #14252c; background: #f6f8f7; border-radius: 4px; box-shadow: 0 2px 12px rgb(20 37 44 / 0.25); font-weight: 600; white-space: nowrap;
 }
 #to-view[hidden] { display: none; }
 body:not(.story) #to-view { bottom: 210px; }

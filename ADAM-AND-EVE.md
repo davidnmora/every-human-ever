@@ -164,3 +164,42 @@ Left for later from phase 1: `line` → `rosa` and `merging` → `everyone` stil
 - One step became two: `among` (down to her) and `sample` (out to the map around India, 16 seconds, with a running count). They still come before `merging`; phase 4 changes the order. The end of `sample` is a map from above, from which `everyone` can go on.
 - Seen from above, panning and zooming now stay on the ground (`ABOVE` in `view.ts`). From the side, zooming at the map does not lead down to the people. Between two close-ups far apart the camera rises and comes down again (`FAR` in `story.ts`).
 - Checked: average colour from one frame to the next changes by less than 0.6 of 255 through the zoom, without pops. 60 frames a second in headless Chrome on the Mac at double resolution, also as an emulated phone with the processor slowed four times (its graphics chip was not slowed). No real phone was tried.
+
+### Phase 4, done 2026-12-29
+
+**The steps.** 33 instead of 32: three new ones (`sacred`, `tree`, `end`), and two gone (`india` is now part of `land`, `hexagon` of `sized` and `grandmother`). What carries over from the step before:
+
+| # | Step | Carries over |
+|---|---|---|
+| 1 | `sacred` | (the start: Eve, then Adam, in the dark) |
+| 2 | `tree` | both figures; the lines run down from Eve |
+| 3 | `priyanka` | the lines sink into the map, which turns into the real one; then down to her |
+| 4 | `land` | Priyanka and the real map |
+| 5 | `sized` | the countries, Priyanka |
+| 6 | `grandmother` | the hexagon map, Priyanka; Eve again |
+| 7-9 | `parents`, `doubling`, `folding` | Priyanka on the map; her tree grows |
+| 10 | `line` | the same tree, now pale, and her mothers |
+| 11 | `rosa` | Priyanka, her line, the map |
+| 12-15 | `alone` to `joao` | the same lines and people |
+| 16 | `cousins` | all three lines |
+| 17 | `merging` | exactly the same picture |
+| 18 | `among` | Priyanka's line, followed down to her |
+| 19 | `sample` | Priyanka and her line |
+| 20 | `everyone` | the map, Priyanka and her line; all others grow |
+| 21 | `crossings` | everyone's lines; João's and Rosa's in black |
+| 22-23 | `apart`, `bridge` | the lines; Rosa's in black |
+| 24-25 | `africa`, `climb` | the lines; all three in black |
+| 26 | `eve` | the last two lines, Eve |
+| 27 | `beside` | Eve herself, who steps into the village |
+| 28-30 | `mothers`, `sons`, `tally` | the village |
+| 31 | `adam` | Eve, who goes from the village back to her place above the map |
+| 32 | `couple` | Adam |
+| 33 | `end` | Adam; then the picture of step 2, with the three people |
+
+- **"The first time ever" could not be backed up** (`data/lineage-research/opening.md`): many have drawn the maternal tree, though we found none scaled to everyone alive on a map. The words now say "As far as we can find, nobody has drawn it like this before". The number stays 8.2 billion, that of our map (2025); the UN's for the start of 2027 is 8.3.
+- **Night** (`night` in a `Shot`, `darken` in `palette.ts`): all drawings share the one ground colour, and the page's own colours follow. Colours mixed with the ground when they are built must use `DAY`. Dark lines become light (`lit`).
+- **Merging** (`web/src/pages/family/neighbours.ts`): the three lines get as thick as what has merged in them, then nine real lines from hexagons near theirs grow up beside them. They are picked by rule, not by hand, so that they merge at different heights. The numbers at the joints are counted, not written.
+- A step can have a picture on the way (`via`), used in both directions; so far only `priyanka`.
+- The generations after the tenth now grow in at `folding` instead of appearing at once.
+- Checked: 41 pictures per step, compared one after another, on desktop and as an emulated phone: no step starts with a cut. 60 frames a second in headless Chrome on the Mac, also as a phone with the processor slowed four times. No real phone was tried.
+- For phase 7: `sacred`, `tree` and `end` are ready for Adam's lines. `end` says that his is only a sketch so far.

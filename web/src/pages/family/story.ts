@@ -6,7 +6,7 @@ import { people as words, yearLabel } from '../../model/format.ts';
 import { MAP_YEAR } from '../../model/places.ts';
 
 /**
- * The guided story: from one woman today to Eve. Each step is a shot (where the camera is and what is shown) and a few
+ * The guided story: from Eve down to one woman today, and back up. Each step is a shot (where the camera is and what is shown) and a few
  * sentences. The page draws any mix of two shots, so one picture turns into the next.
  */
 
@@ -37,8 +37,11 @@ export type Shot = Camera & {
   line: number;
   pair: number;
   third: number;
-  /** The sketch of lines that merge. */
+  /** The demonstration of merging: first the three lines get thicker where they meet, then a few of their neighbours' come. */
   merge: number;
+  /** Eve (up to 1) and Adam (up to 2) as the story first shows them, high above today, and how dark it is there. */
+  first: number;
+  night: number;
   face: number;
   /** Where the hexagons are: on their own map (0) or inside the countries’ real outlines (1), and how far the land covers them there. */
   earth: number;
@@ -62,10 +65,14 @@ export type Shot = Camera & {
   couple: number;
   /** The oldest year shown of the family tree, of the lines of the three people and of everyone's. */
   reach: number;
+  /** The same for the generations after those that are counted, which come later. */
+  higher: number;
   tip: number;
   cursor: number;
+  /** The most recent year shown of everyone's lines, while they come down from Eve. */
+  since: number;
 };
-export type Step = { shot: Shot; seconds: number; text: string; note?: string; /** The countries that keep their colour. */ about?: 'India' | 'pair' | 'Brazil' | 'Americas' };
+export type Step = { shot: Shot; seconds: number; text: string; note?: string; /** Where the picture passes on its way from the step before. */ via?: Shot; /** The countries that keep their colour. */ about?: 'India' | 'pair' | 'Brazil' | 'Americas' };
 
 export type Friend = { born: number; away: number; mothers: number; from: string; meet: number; back: number; where: string };
 
@@ -88,6 +95,7 @@ export type Facts = {
   eveBorn: number;
   /** The oldest person in a generation, and the average year of birth. */
   oldest: (row: number) => number;
+  youngest: (row: number) => number;
   middle: (row: number) => number;
   rows: number;
   family: { brothers: number; sisters: number; children: number; all: number };
@@ -103,6 +111,8 @@ export type Facts = {
   folded: { places: number; female: boolean } | null;
   crossing: { back: number; needed: number; alive: number };
   lines: number;
+  /** People near the three whose lines show how merging works. */
+  neighbours: number;
   /** Lines left, going back to a year, and people alive then. */
   left: (year: number) => number;
   alive: (year: number) => number;
@@ -133,6 +143,14 @@ export function blend(a: Shot, b: Shot, t: number): Shot {
     mix.land = lerp(a.land, b.land, land);
     mix.earth = lerp(a.earth, b.earth, earth);
   }
+  // Everyone's lines grow out of the map and sink back into it. They do not have to fade as well, except when they have no height.
+  if (!a.world !== !b.world) {
+    const part = (from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)));
+    if (a.earth === b.earth) mix.world = lerp(a.world, b.world, b.world ? part(0, 0.15) : part(0.85, 1));
+    // Hexagons only set off when no line stands on them any more.
+    else if (a.world) [mix.world, mix.earth, mix.land] = [a.world * (1 - part(0.4, 0.55)), part(0.5, 0.9), part(0.8, 1)];
+    else [mix.land, mix.earth, mix.world] = [1 - part(0, 0.2), 1 - part(0.1, 0.5), b.world * part(0.45, 0.6)];
+  }
   mix.span = a.span * (b.span / a.span) ** t;
   mix.map = a.map * (b.map / a.map) ** t;
   mix.years = a.years * (b.years / a.years) ** t;
@@ -142,7 +160,7 @@ export function blend(a: Shot, b: Shot, t: number): Shot {
   const inTime = along(a.span, b.span, mix.span);
   mix.foot = lerp(a.foot, b.foot, inTime);
   // Years by their height, so that the ends of lines move as steadily as the picture.
-  for (const key of ['reach', 'tip', 'cursor'] as const) {
+  for (const key of ['reach', 'higher', 'tip', 'cursor', 'since'] as const) {
     mix[key] = a[key] === b[key] ? a[key] : yearAt(lerp(heightAt(a[key], mix.bend), heightAt(b[key], mix.bend), inTime), mix.bend);
   }
   const inSpace = along(1 / a.map, 1 / b.map, 1 / mix.map);
@@ -165,18 +183,19 @@ const near = (year: number, grain: number) => yearLabel(Math.round(year / grain)
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const billions = (n: number) => `${n.toFixed(1)} billion`;
 
-const ORDER = [
-  'priyanka', 'india', 'land', 'sized', 'hexagon', 'grandmother', 'parents', 'doubling', 'folding', 'line',
-  'rosa', 'alone', 'strait', 'meeting', 'joao', 'cousins', 'among', 'sample', 'merging',
-  'everyone', 'crossings', 'apart', 'bridge', 'africa', 'climb', 'eve', 'beside', 'mothers', 'sons', 'tally', 'adam', 'couple',
+export const ORDER = [
+  'sacred', 'tree', 'priyanka', 'land', 'sized', 'grandmother', 'parents', 'doubling', 'folding', 'line',
+  'rosa', 'alone', 'strait', 'meeting', 'joao', 'cousins', 'merging', 'among', 'sample',
+  'everyone', 'crossings', 'apart', 'bridge', 'africa', 'climb', 'eve', 'beside', 'mothers', 'sons', 'tally', 'adam', 'couple', 'end',
 ] as const;
 const at = (name: (typeof ORDER)[number]) => ORDER.indexOf(name);
-export const [LAND, SIZED, HEXAGON, GRANDMOTHER] = [at('land'), at('sized'), at('hexagon'), at('grandmother')];
+export const [SACRED, TREE, PRIYANKA_STEP] = [at('sacred'), at('tree'), at('priyanka')];
+export const [LAND, SIZED, GRANDMOTHER] = [at('land'), at('sized'), at('grandmother')];
 export const [AMONG, SAMPLE] = [at('among'), at('sample')];
 export const [PARENTS, DOUBLING, ROSA_STEP, MEETING, JOAO_STEP, COUSINS, MERGING] = [at('parents'), at('doubling'), at('rosa'), at('meeting'), at('joao'), at('cousins'), at('merging')];
 export const [EVERYONE, CROSSINGS, BRIDGE] = [at('everyone'), at('crossings'), at('bridge')];
 export const [CLIMB, EVE, BESIDE, MOTHERS, SONS, TALLY] = [at('climb'), at('eve'), at('beside'), at('mothers'), at('sons'), at('tally')];
-export const [ADAM, COUPLE, LAST] = [at('adam'), at('couple'), ORDER.length - 1];
+export const [ADAM, COUPLE, LAST] = [at('adam'), at('couple'), at('end')];
 export { ADAM_BORN };
 
 /** The view that shows the least of the world's lines fills the picture with the map. */
@@ -201,8 +220,8 @@ export function script(f: Facts): Step[] {
   };
   const fit = (box: Box, share: number) => share * Math.min(f.aspect / box.w, 1 / box.h);
   const top = f.eveBorn - 9000;
-  const nothing = { away: 1, years: 1000, family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, merge: 0, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0, couple: 0 };
-  const early = { reach: MAP_YEAR - 100, tip: MAP_YEAR, cursor: MAP_YEAR };
+  const nothing = { away: 1, years: 1000, family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, merge: 0, first: 0, night: 0, since: MAP_YEAR + 100, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0, couple: 0 };
+  const early = { higher: MAP_YEAR + 100, reach: MAP_YEAR - 100, tip: MAP_YEAR, cursor: MAP_YEAR };
   const close = { ...nothing, ...early, x: homeX, y: homeY, map: oblique, bend: EVEN, turn: 0, tilt: 0, family: 1 };
   const above = { ...nothing, ...early, bend: BEND, foot: -ABOVE_SPAN / 2, span: ABOVE_SPAN, turn: 0, tilt: 1.35, face: 1, ring: 1 };
   const aside = { ...nothing, ...early, x: f.world.x, y: f.world.y, turn: 0.12, tilt: 0.4, face: 1, ring: 1 };
@@ -226,7 +245,8 @@ export function script(f: Facts): Step[] {
   })();
   const real = { ...above, ring: 0, earth: 1, land: 1 };
   /** Everyone's lines back to a year, which is where the picture ends. */
-  const lines = (top: number) => ({ ...aside, ...upTo(top), ring: 0, world: 1, cursor: top, tip: top });
+  const lines = (top: number) => ({ ...aside, ...upTo(top), world: 1, cursor: top, tip: top });
+  const three = { line: 1, pair: 1, third: 1 };
   const americas = { single: 1, focus: 1 };
   const ten = Math.min(10, last);
   /** Some of the three people's lines back to a year, and on beyond the top of the picture if they are to meet. */
@@ -242,50 +262,63 @@ export function script(f: Facts): Step[] {
   const besideEve = {
     ...close, family: 0, world: 1, eve: 1, x: f.evePlace[0], y: f.evePlace[1], ...beside(f.eveBorn), tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
   };
+  /** Everything from today up to Adam, by night: how the story opens and ends. */
+  const whole = { ...aside, ...upTo(ADAM_BORN.from - 22_000), ring: 0, world: 1, cursor: top, tip: f.eveBorn, night: 1, first: 2 };
+  /** Only the two of them, high up in the dark. */
+  const pair = (() => {
+    const [[ex, ey], [ax, ay]] = [f.evePlace, f.adamPlace];
+    const [low, high] = [heightAt(f.eveBorn), heightAt(ADAM_BORN.dot)];
+    const span = 2.6 * (high - low);
+    return { ...whole, face: 0, turn: 0, tilt: 0, x: (ex + ax) / 2, y: (ey + ay) / 2, span, foot: (low + high) / 2 - span / 2, map: (0.4 * Math.min(f.aspect, 1)) / Math.max(1, Math.abs(ax - ex)), since: f.eveBorn };
+  })();
   const village = { ...besideEve, eve: 0, village: 1 };
   const { women, ofAll, generations } = f.village;
 
   const steps: Record<(typeof ORDER)[number], Step> = {
+    sacred: {
+      shot: pair, seconds: 6,
+      text: 'Sacred texts of <b>Judaism, Christianity and Islam</b> tell of one woman and one man from whom we all descend. Amazingly, science has since found <b>a real-life Eve</b>: a woman everyone alive descends from, mother by mother. And <b>a real-life Adam</b>, through fathers.',
+      note: 'They are not the couple of those texts, and they never met. They were not the first people, either. Nobody has found their remains: we know of them only from the DNA of people today.',
+    },
+    tree: {
+      shot: whole, seconds: 11,
+      text: `Today, let’s draw <b>Eve’s entire family tree</b>, from the <b>${billions(f.humans / 1e9)} people</b> alive today back to her. As far as we can find, <b>nobody has drawn it like this before</b>. There will be some surprises.`,
+      note: '“Entire” means one line for every million people, through mothers only. The tree is simulated, to fit what DNA and history tell us.',
+    },
     priyanka: {
-      shot: { ...close, ...tree(1, 9), earth: 1, land: 1, x: f.real.home[0], y: f.real.home[1], map: fit(f.real.india, 9) }, seconds: 2,
-      text: `This is <b>Priyanka</b>, a woman in India. She was born in ${Math.round(f.born)}. She has two living parents, ${siblings}, and <b>${several(f.family.children, 'child', 'children')}</b>.`,
+      shot: { ...close, ...tree(1, 9), earth: 1, land: 1, x: f.real.home[0], y: f.real.home[1], map: fit(f.real.india, 9) }, seconds: 9,
+      // The lines sink into the map, and it turns into the real one, before we come down to her.
+      via: { ...real, x: f.real.world.x, y: f.real.world.y, map: fit(f.real.world, 0.92) },
+      text: `Let’s start with one person at the bottom. This is <b>Priyanka</b>, a woman in India, born in ${Math.round(f.born)}. She has two living parents, ${siblings}, and <b>${several(f.family.children, 'child', 'children')}</b>.`,
       note: 'She is simulated, like everyone on this page.',
     },
-    india: {
-      shot: { ...real, x: f.real.india.x, y: f.real.india.y, map: fit(f.real.india, 0.7), focus: 1 }, seconds: 3.2, about: 'India',
-      text: `Her family of ${inWords(f.family.all)} is part of the <b>${words(f.indians)} people in India</b>.`,
-    },
     land: {
-      shot: { ...real, x: f.real.world.x, y: f.real.world.y, map: fit(f.real.world, 0.92), focus: 0.75 }, seconds: 3, about: 'India',
-      text: `On a regular map, it’s hard to see how much of the world that is. India has only <b>${percent(f.shares.land)} of the land</b>, but <b>${percent(f.shares.people)} of all people</b>. What if we sized countries by <b>population</b> instead?`,
+      shot: { ...real, x: f.real.world.x, y: f.real.world.y, map: fit(f.real.world, 0.92), focus: 0.75 }, seconds: 5, about: 'India',
+      text: `Her family of ${inWords(f.family.all)} is part of the <b>${words(f.indians)} people in India</b>. That is <b>${percent(f.shares.people)} of all people</b>, on only <b>${percent(f.shares.land)} of the land</b>. A regular map hides that. What if we sized countries by <b>population</b> instead?`,
     },
     sized: {
-      shot: { ...above, ring: 0, x: f.world.x, y: f.world.y, map: fit(f.world, 0.95) }, seconds: 5,
-      text: `To keep it simple, here is <b>one hexagon for every million people</b>. Crowded countries swell, and empty ones shrink. India gets ${count(f.hexagons.india)} hexagons, and Canada only ${count(f.hexagons.canada)}. The whole map is everyone alive today: <b>${billions(f.humans / 1e9)} people</b>.`,
-    },
-    hexagon: {
-      shot: { ...above, x: f.india.x, y: f.india.y, map: fit(f.india, 0.6) }, seconds: 3,
-      text: 'Here is <b>Priyanka’s hexagon</b>. What’s wild is that she and every person in <b>all of these hexagons</b> share one <b>great-great-…-grandmother</b>.',
+      shot: { ...above, x: f.world.x, y: f.world.y, map: fit(f.world, 0.95) }, seconds: 5,
+      text: `To keep it simple, here is <b>one hexagon for every million people</b>. Crowded countries swell, and empty ones shrink. India gets ${count(f.hexagons.india)} hexagons, and Canada only ${count(f.hexagons.canada)}. <b>One of India’s is Priyanka’s</b>.`,
     },
     grandmother: {
       shot: { ...aside, ...upTo(top) }, seconds: 3.6,
-      text: `Geneticists call her <b>Mitochondrial Eve</b>. She lived roughly <b>150,000 years ago</b>. Today is at the bottom; <b>up is the past</b>, and higher up, the same distance is <b>more years</b>.`,
-      note: 'How do we know? Mothers pass a small piece of DNA, in the cell’s mitochondria, to their children almost unchanged. Comparing it between people today shows whose mothers’ lines are closely related.',
+      text: `And there is <b>Eve</b> again, far above them all: the <b>great-great-…-grandmother</b> of every person on this map. She lived roughly <b>150,000 years ago</b>. Today is at the bottom; <b>up is the past</b>, and higher up, the same distance is <b>more years</b>.`,
+      note: 'Geneticists call her Mitochondrial Eve. A small piece of DNA, in the cell’s mitochondria, comes from the mother alone. Comparing it shows how our mothers’ mothers are related.',
     },
     parents: {
       shot: { ...onMap(tree(3, 14)), ...(f.aspect > 1 && { years: 0.8 * tree(3, 14).years }) }, seconds: 3.6,
       text: `How did Priyanka become one of Eve’s ${billions(f.humans / 1e9)} descendants? Let’s go <b>back in time</b>, starting with her parents, grandparents and great-grandparents.`,
     },
     doubling: {
-      shot: { ...onMap(tree(ten, 22)), counts: 1 }, seconds: 4.5,
+      shot: { ...onMap(tree(ten, 22)), counts: 1, higher: f.youngest(ten) }, seconds: 4.5,
       text: `Each generation back, <b>the tree doubles</b>. ${inWords(ten)[0].toUpperCase()}${inWords(ten).slice(1)} generations ago, around ${near(f.middle(ten), 10)}, it has <b>${count(2 ** ten)} branches</b>.`,
     },
     folding: {
-      shot: { ...onMap(tree(last, 30)), fold: 1 }, seconds: 3,
+      shot: { ...onMap(tree(last, 30)), fold: 1, higher: tree(last, 30).reach }, seconds: 3,
       text: `It can’t double forever: ${count(f.crossing.back)} generations back it would need <b>more people than were alive</b>. So branches <b>share ancestors</b>.${f.folded ? ` This one ${who} fills <b>${inWords(f.folded.places)} places</b> in Priyanka’s tree.` : ''}`,
     },
     line: {
-      shot: { ...onMap(line), family: 0.2, line: 1 }, seconds: 2,
+      shot: { ...onMap(line), family: 0.2, line: 1, higher: line.reach }, seconds: 2,
       text: 'Trees like this are too big to draw for everyone. So let’s follow only <b>one line per person</b>: their mother, her mother, her mother, and so on. It is called the <b>maternal line</b>, and each step on it is <b>one woman</b>.',
       note: 'That leaves out nearly all ancestors: every father, and every father’s mother.',
     },
@@ -318,9 +351,14 @@ export function script(f: Facts): Step[] {
       text: `Before that, João’s line stays <b>in Africa</b>. It meets the other two only around <b>${near(f.joao.meet, 1000)}</b>. So Rosa is closer to <b>Priyanka in India</b> than to João next door, <b>through mothers</b>.`,
       note: 'With real people, DNA gives the date. Small copying errors build up at a fairly steady rate, so more differences mean an older shared mother.',
     },
+    merging: {
+      shot: { ...own(f.joao.meet * 1.1, true), pair: 1, third: 1, merge: 1 }, seconds: 11,
+      text: `Look at <b>where they meet</b>. Priyanka’s line and Rosa’s become one, so we draw it as thick as <b>two lines</b>. Then João’s joins: <b>three</b>. Now add <b>${inWords(f.neighbours)} of their neighbours</b>. Going back, lines only ever <b>merge</b>, and each time the line gets <b>thicker</b>.`,
+      note: 'So a thick line means many descendants today. It does not mean that many people were alive back then.',
+    },
     among: {
       shot: { ...close, family: 0, line: 1, face: 1, ring: 1, bend: BEND, foot: -0.38 * NEAR_SPAN, span: NEAR_SPAN, map: 0.3 / SPACE, tip: MAP_YEAR - 400, turn: Math.PI / 6, tilt: 0.6 }, seconds: 8,
-      text: 'So a line can be drawn for <b>anyone</b>. But for whom? Let’s go down Priyanka’s, right <b>into her hexagon</b>. Here she is, among the people it stands for. <b>Every figure is one person</b>.',
+      text: 'So a line can be drawn for <b>anyone</b>. But for whom? Let’s follow Priyanka’s back down, right <b>into her hexagon</b>. Here she is, among the people it stands for. <b>Every figure is one person</b>.',
       note: 'They stand in rows so that they can be counted. Their places mean nothing else.',
     },
     sample: {
@@ -328,45 +366,40 @@ export function script(f: Facts): Step[] {
       text: 'That was <b>one hexagon</b>, and <b>every other one</b> is a crowd like it. All of these people have maternal lines, too many to draw. So we pick <b>one person from each hexagon</b>, one out of <b>every million</b>. In hers, we picked <b>Priyanka</b>.',
       note: 'The million are really there: zoom in on any hexagon to see them. Only countries’ last hexagons may have fewer.',
     },
-    merging: {
-      shot: { ...close, bend: BEND, foot: -ABOVE_SPAN / 2, span: ABOVE_SPAN, family: 0, merge: 1 }, seconds: 3,
-      text: 'Going back, lines never mix or split. They only <b>merge</b>, where two people had the same foremother. We draw a line <b>thicker</b> the <b>more of today’s lines</b> have merged into it.',
-      note: 'So a thick line means many descendants today. It does not mean that many people were alive back then.',
-    },
     everyone: {
-      shot: lines(1480), seconds: 5,
-      text: `So here is <b>everyone</b>: ${count(f.lines)} maternal lines, <b>one per hexagon</b>. The colour is the continent where each mother lived. Let’s start with just the <b>last 500 years</b>.`,
+      shot: { ...lines(1480), line: 1 }, seconds: 7,
+      text: `Now <b>every hexagon</b> grows its line, like Priyanka’s: <b>${count(f.lines)} maternal lines</b>, for everyone alive. The colour is the continent where each mother lived. Let’s start with just the <b>last 500 years</b>.`,
       note: 'How many people lived where is estimated from historical records. Who had which mother is drawn by lot, so that each region’s mix of lines fits DNA studies and records of migration.',
     },
     crossings: {
-      shot: { ...lines(1480), ...americas }, seconds: 2, about: 'Americas',
+      shot: { ...lines(1480), ...americas, pair: 1, third: 1 }, seconds: 2, about: 'Americas',
       text: `Look at <b>the Americas</b>. Within 500 years, <b>${count(f.americas.left)} of their ${count(f.americas.all)} lines</b> leave, most of them across the Atlantic, <b>like João’s</b>. These families <b>migrated</b>, or were <b>enslaved and taken</b> there.`,
       note: 'Only lines that reach someone alive are drawn. After 1492, disease, war and forced labour killed perhaps 9 in 10 Indigenous people within a century, and many lines ended.',
     },
     apart: {
-      shot: { ...lines(-11_800), ...americas }, seconds: 7, about: 'Americas',
+      shot: { ...lines(-11_800), ...americas, pair: 1 }, seconds: 7, about: 'Americas',
       text: `The other ${count(f.americas.all - f.americas.left)} lines are Indigenous, <b>like Rosa’s</b>. For more than <b>10,000 years</b>, they join only <b>each other</b>. The Americas are a world of their own.`,
       note: 'There were a few contacts, such as the Vikings in Newfoundland, but they hardly show in anyone’s ancestry.',
     },
     bridge: {
-      shot: { ...lines(-27_000), ...americas }, seconds: 6, about: 'Americas',
+      shot: { ...lines(-27_000), ...americas, pair: 1 }, seconds: 6, about: 'Americas',
       text: `Then all of them sweep over to <b>Siberia</b>, as Rosa’s did. By 15,000 BC only <b>${count(f.americas.founders)} lines</b> are left: millions of people today go back to a <b>small group of women</b>.`,
       note: 'DNA studies count at least 15 founding maternal lines. Their people seem to have lived cut off, in or near today’s Bering Strait, for thousands of years.',
     },
     africa: {
-      shot: lines(-66_000), seconds: 8,
-      text: `Now everyone again. The lines of Europe, Asia and Australia merge, too, and by about <b>60,000 years ago</b> all <b>lead back to Africa</b>. Only <b>${count(f.left(-60_000))}</b> are left, and they are thick because each leads to <b>so many of us</b>.`,
-      note: `A small group left Africa around then. Our guess is that ${words(Number(f.alive(-60_000).toPrecision(1)))} people were alive. Dates this old can be off by 10,000 years, and the routes are a sketch.`,
+      shot: { ...lines(-66_000), ...three }, seconds: 8,
+      text: `Now everyone again. By about <b>60,000 years ago</b>, all lines <b>lead back to Africa</b>. How do we know? The <b>oldest branches</b> of the maternal tree are found among people there. Only <b>${count(f.left(-60_000))} lines</b> are left.`,
+      note: `A small group left Africa around then. Dates this old can be off by 10,000 years, and the routes are a sketch.`,
     },
     climb: {
-      shot: { ...aside, ...upTo(top), line: 1, tip: f.eveBorn, world: 1, cursor: f.eveBorn }, seconds: 12,
+      shot: { ...aside, ...upTo(top), ...three, tip: f.eveBorn, world: 1, cursor: f.eveBorn }, seconds: 12,
       text: '<b>One line is left</b>, and it ends in <b>one woman</b>.',
     },
     eve: {
       shot: besideEve,
       seconds: 5,
-      text: `This is <b>Eve</b>. Everyone alive descends from two of her daughters: ${words(f.daughters[0])} people from one, and <b>all the others</b>, Priyanka, Rosa and João among them, from the other.`,
-      note: 'Why Africa? The oldest branches of the maternal tree are found among people there. The smaller branch is too small here: in reality it probably has about 100 million people, nearly all in Africa.',
+      text: `This is <b>Eve</b>. She lived <b>somewhere in Africa</b>. Everyone alive descends from two of her daughters: ${words(f.daughters[0])} people from one, and <b>all the others</b>, Priyanka, Rosa and João among them, from the other.`,
+      note: 'The smaller branch is too small here: in reality it probably has about 100 million people, nearly all in Africa.',
     },
     beside: {
       shot: village, seconds: 3,
@@ -400,9 +433,17 @@ export function script(f: Facts): Step[] {
       text: 'Adam had children with <b>at least one woman</b>. Why isn’t <b>she</b> Eve? His line runs through <b>sons</b>, hers through <b>daughters</b>. His never ended. Hers <b>most likely did</b>, and Eve is a different woman, from <b>much later</b>.',
       note: 'Like the neighbour in the village, she may still be an ancestor of everyone, just not through mothers alone. We know nothing about her: this family is a sketch.',
     },
+    end: {
+      shot: { ...whole, ...three, ring: 1, adam: 1 }, seconds: 9,
+      text: 'So we do share <b>one foremother and one forefather</b>, who never met. Between them and today are <b>all of us</b>: Priyanka, Rosa and João, and <b>you</b>. Your mother’s line joins this tree, too, and so does that of <b>everyone you will ever meet</b>.',
+      note: 'Eve’s tree is simulated from what DNA and history tell us. Adam’s line is only a sketch so far.',
+    },
   };
   return ORDER.map((name) => steps[name]);
 }
+
+/** The dark before the first step, out of which Eve and Adam appear. */
+export const prologue = (first: Shot): Shot => ({ ...first, first: 0, span: first.span * 1.25, foot: first.foot - first.span * 0.125, map: first.map / 1.25 });
 
 /** What to say while the village's lines end. */
 export const ENDING = 'Let’s follow <b>only mothers and daughters</b> again, this time <b>forward</b>. A woman’s line ends when she has <b>no daughters</b>, even if she has sons.';
