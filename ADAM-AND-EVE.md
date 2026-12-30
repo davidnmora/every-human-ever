@@ -57,6 +57,8 @@ Written 2026-12-29 for fresh sessions. Read `PROGRESS.md` first, then this. It f
 
 ## Phase 3. The million (item 3)
 
+David again, 2026-12-29, on step 17 as it is: "one small figure = 1,000 people" is a confusing abstraction that is never used again. **Every figure is one person, always.** Zoom all the way down to Priyanka in a dense cluster of single people, then back out, while a sea of individuals gets smaller until it blurs into the hexagon's colour. The viewer should come away believing that **every** hexagon on the map is not a flat colour but a million people. Zoomed out, one colour or texture may stand for them.
+
 - A million people on a six-sided grid in the hexagon: 577 rings around the middle give 1,000,519 places, so leave 519 out at the corners and it is **exactly a million**. Priyanka is in the middle.
 - Zoom: from her figure at full height out to the whole hexagon, about a factor of 1,000, on the same camera.
 - Drawing: only the few thousand figures nearest the camera are real ones. All others come from a shader on the hexagon that works out the grid point under each pixel, draws the silhouette, and fades to the average colour once a person is smaller than about 2 pixels. Choose the colours of figures and ground so that their average **is** the hexagon's colour; then the end of the zoom is the map itself, with no cross-fade.
@@ -80,7 +82,7 @@ Written 2026-12-29 for fresh sessions. Read `PROGRESS.md` first, then this. It f
 - Picture: her figure, then his, high up in the dark; then the lines run down from Eve, spreading, to the map of everyone today; then in to one figure, Priyanka. The end of the story returns to the same picture.
 - Later steps now need new words, as they reveal Eve for the first time: `hexagon`, `grandmother`, `parents`.
 
-**Merging without the sketch.** Delete `MergingPicture`. Tell it on the picture already there: `cousins` ends with the three lines meeting. Stay on it, and count at the joints: 1 line, 2 lines, 3 lines, thicker each time. Then a few of the neighbours' real lines appear and merge as well.
+**Merging without the sketch.** Delete `MergingPicture`. David again, 2026-12-29: step 18 is totally disconnected from the map; the demonstration has to use the real map, real lines and real people. Tell it on the picture already there: `cousins` ends with the three lines meeting. Stay on it, and count at the joints: 1 line, 2 lines, 3 lines, thicker each time. Then a few of the neighbours' real lines appear and merge as well.
 
 **New order there:** `cousins` → `merging` (same picture) → `sample` (down Priyanka's line into her hexagon, to her figure, and out through the million) → `everyone` (the camera keeps pulling back, and every hexagon grows its line).
 
