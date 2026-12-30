@@ -39,6 +39,7 @@ Written 2026-12-29 for fresh sessions. Read `PROGRESS.md` first, then this. It f
 **Free hands in the story.** Today `pointermove` returns at once if there is a story.
 - Split `Shot` into **camera** (place, height, distance, turn, tilt) and **content** (all else). Touching the picture hands the camera to the reader; the content carries on to its end.
 - Drag pans. Shift-drag or right-drag turns. Pinch or ctrl-wheel zooms at the pointer; two fingers also turn. The plain wheel still turns the page.
+- The story's controls sit right above its words. The beads are grouped into six chapters (`CHAPTERS` in `story.ts`); only the current one shows all its beads and its title.
 - Next, back and the beads blend from the view as it is now to the next step's shot. A turned view goes back the shorter way.
 - Limits only so that the scene cannot be lost. A small "Back to the view" button appears once the reader has moved.
 - The same gestures work in exploring, where drag now turns or zooms.

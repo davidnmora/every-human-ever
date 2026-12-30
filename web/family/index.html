@@ -18,6 +18,14 @@
       <div>
         <h1>Every human ever</h1>
         <p id="year"></p>
+        <section id="story" aria-label="Story">
+          <div id="beads"></div>
+          <div id="turns">
+            <button id="back" type="button">Back</button>
+            <button id="next" type="button">Next</button>
+            <button id="skip" type="button">Skip the story</button>
+          </div>
+        </section>
         <div id="tale" aria-live="polite"></div>
       </div>
       <div id="facts" aria-live="polite">
@@ -31,15 +39,6 @@
       <a href="../tree/">Map tree</a>
       <b aria-current="page">Family tree</b>
     </nav>
-
-    <section id="story" aria-label="Story">
-      <div id="beads"></div>
-      <div id="turns">
-        <button id="back" type="button">Back</button>
-        <button id="next" type="button">Next</button>
-        <button id="skip" type="button">Skip the story</button>
-      </div>
-    </section>
 
     <button id="to-view" type="button" hidden>Back to the view</button>
 

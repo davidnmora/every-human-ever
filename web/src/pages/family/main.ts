@@ -24,7 +24,7 @@ import { Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
 import { ContinentBar } from '../hexmap/continents.ts';
 import { follow as followed, neighbours, strokesOf } from './neighbours.ts';
 import { JOAO, PRIYANKA, ROSA } from './people.ts';
-import {
+import { CHAPTERS,
   ADAM, ADAM_BORN, AGAIN, AMONG, BESIDE, blend, BRIDGE, CLIMB as CLIMBING, COUPLE, COUSINS, CROSSINGS, DOUBLING, ENDING, EVERYONE, FATHERS, GRANDMOTHER, JOAO_STEP, LAND, LAST,
   MEETING, MERGING, MOTHERS, NARROWING, OCEANS, ORDER, onTheWay, PARENTS, PRIYANKA_STEP, prologue, ROSA_STEP, SACRED, SAMPLE, script, SIDES, sofar, SIZED, SONS, TALLY, TREE,
   type Camera, type Facts, type Shot, type Step,
@@ -2002,13 +2002,27 @@ $('#next').addEventListener('click', () => (story!.at === LAST ? explore() : tel
 $('#back').addEventListener('click', () => tell(story!.at - 1));
 $('#skip').addEventListener('click', () => (story!.at === LAST ? tell(0) : explore()));
 $('#story-open').addEventListener('click', begin);
-const beads = Array.from({ length: LAST + 1 }, (_, i) => {
-  const bead = document.createElement('button');
-  bead.type = 'button';
-  bead.ariaLabel = `Step ${i + 1} of ${LAST + 1}`;
-  bead.addEventListener('click', () => tell(i));
-  $('#beads').append(bead);
-  return bead;
+/** A bead for each step, by chapter. Of the chapters that are not being told, only the first bead is shown, for all of it. */
+const beads: HTMLButtonElement[] = [];
+const chapters = CHAPTERS.map(({ title, from }, c) => {
+  const to = CHAPTERS[c + 1]?.from ?? LAST + 1;
+  const chapter = document.createElement('div');
+  chapter.className = 'chapter';
+  const button = (kind: string, label: string, step: number) => {
+    const made = document.createElement('button');
+    made.type = 'button';
+    made.className = kind;
+    made.ariaLabel = label;
+    made.addEventListener('click', () => tell(step));
+    chapter.append(made);
+    return made;
+  };
+  const heading = button('title', `Chapter ${c + 1}: ${title}`, from);
+  heading.title = title;
+  heading.innerHTML = `${c + 1}<span> — ${title}</span>`;
+  for (let i = from; i < to; i++) beads.push(button('bead', `Step ${i + 1} of ${LAST + 1}: ${title}`, i));
+  $('#beads').append(chapter);
+  return { chapter, from, to };
 });
 
 /** How many people were alive, which the lines do not show. */
@@ -2046,6 +2060,7 @@ function writeStory() {
   const html = `<p>${text}</p>${note ? `<p class="${at === CLIMBING || at === MOTHERS || counting || rising ? 'left' : 'note'}">${note}</p>` : ''}${key}`;
   if (html !== said) $('#tale').innerHTML = said = html;
   beads.forEach((bead, i) => bead.setAttribute('aria-current', String(i === at)));
+  for (const { chapter, from, to } of chapters) chapter.classList.toggle('told', at >= from && at < to);
   $<HTMLButtonElement>('#back').disabled = at === 0;
   $('#next').textContent = at === LAST ? 'Explore the tree' : 'Next';
   $('#skip').textContent = at === LAST ? 'Start again' : 'Skip the story';
@@ -2213,9 +2228,8 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   if (story) {
     const narrow = innerWidth <= 760;
-    const panel = $('#story').getBoundingClientRect();
-    const top = narrow ? $('header').getBoundingClientRect().top + 24 + TALE : 58;
-    const bottom = narrow ? panel.top - 8 : innerHeight - 30;
+    const top = narrow ? $('#tale').getBoundingClientRect().top - 8 + TALE : 58;
+    const bottom = innerHeight - (narrow ? 12 : 30);
     const left = narrow ? 0 : Math.max(330, Math.min(470, innerWidth * 0.31));
     room = { left, top, bottom, width: innerWidth - left - (narrow ? 0 : 20), height: bottom - top };
     doubling = Math.min(315, room.width * (narrow ? 0.3 : 0.23));

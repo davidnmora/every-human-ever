@@ -205,6 +205,15 @@ export const ORDER = [
   'fathers', 'oceans', 'sides', 'narrowing', 'adam', 'couple', 'end',
 ] as const;
 const at = (name: (typeof ORDER)[number]) => ORDER.indexOf(name);
+/** The parts of the story, each with its first step. */
+export const CHAPTERS = [
+  { title: 'Two family trees', from: at('sacred') },
+  { title: 'One woman in India', from: at('priyanka') },
+  { title: 'Three strangers', from: at('rosa') },
+  { title: 'Everyone’s mothers', from: at('among') },
+  { title: 'Eve', from: at('eve') },
+  { title: 'Fathers and Adam', from: at('fathers') },
+];
 export const [SACRED, TREE, PRIYANKA_STEP] = [at('sacred'), at('tree'), at('priyanka')];
 export const [LAND, SIZED, GRANDMOTHER] = [at('land'), at('sized'), at('grandmother')];
 export const [AMONG, SAMPLE] = [at('among'), at('sample')];
