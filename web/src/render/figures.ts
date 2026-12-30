@@ -124,9 +124,10 @@ export class Figures {
           float hair = female ? cone(vAt, seen(0.835, -0.045), seen(0.63, -0.07), 0.195, 0.165, nHair) : 1.0;
           float whole = min(min(body, head), hair);
 
-          vec3 clothes = own > 0.0 ? uInk * 1.25 : vColour;
-          vec3 skin = mix(vColour, vec3(1.0, 0.97, 0.92), 0.66);
-          vec3 dark = mix(vColour * 0.45, uInk, 0.45);
+          // One colour from head to foot, like a piece in a game: it is no one's skin.
+          vec3 plain = own > 0.0 ? mix(uInk, vec3(1.0), 0.09) : vColour;
+          vec3 clothes = plain;
+          vec3 dark = own > 0.0 ? uInk * 0.55 : mix(vColour * 0.45, uInk, 0.45);
           if (own > 0.0) {
             // On the surface, so that it goes around the figure.
             float up = (vAt.y + nBody.z * 0.2 * vSeen.w) / vSeen.z;
@@ -144,11 +145,13 @@ export class Figures {
           vec2 at = local(nHead);
           // A line for the edge of the hair: up and to the back.
           float cap = (female ? -0.16 : -0.05) - dot(at, vec2(0.80, -0.60));
-          vec3 face = mix(skin * lit.y, dark * lit.y, clamp(0.5 - cap * 0.155 * vHigh, 0.0, 1.0));
+          vec3 face = mix(plain * lit.y, dark * lit.y, clamp(0.5 - cap * 0.155 * vHigh, 0.0, 1.0));
 
           bool behind = vSeen.x >= 0.0;
           vec3 colour = dark * lit.z;
           colour = mix(colour, clothes * lit.x, inside(body));
+          // A fine line sets the head off from the body.
+          colour = mix(colour, dark, inside(head - 0.9 / vHigh - 0.008) * smoothstep(12.0, 24.0, vHigh) * 0.7);
           colour = mix(colour, face, inside(head));
           if (!behind) colour = mix(colour, dark * lit.z, inside(hair));
 
@@ -157,7 +160,6 @@ export class Figures {
           vec2 q = vAt - vec2(0.0, ${n(UNDER / TALL)});
           float mark = female ? length(q) - ${n(1 / TALL)} : max(abs(q.x), abs(q.y)) - ${n(0.886 / TALL)};
           whole = mix(mark, whole, known);
-          vec3 plain = own > 0.0 ? uInk : vColour;
           colour = mix(plain, colour, known);
 
           // The outline, and for the three a pale one, which sets them off from lines and hexagons.

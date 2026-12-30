@@ -142,10 +142,11 @@ As in phase 1 of `LINEAGES.md`: `data/lineage-research/` for facts and sources, 
 ### Phase 2, done 2026-12-29
 
 **Figures** (`web/src/render/figures.ts`, in place of `Dots`): one square per person, and a shader that draws a head and a body made of balls and cones, lit from the upper left. No triangles and no separate levels of detail: between 10 and 6 pixels of height a figure turns into the old mark (circle or square).
-- Women: wide at the bottom, long dark hair. Men: wide at the shoulders, short hair. Clothes have the continent's colour.
+- Women: wide at the bottom, long dark hair. Men: wide at the shoulders, short hair. A figure has one colour from head to foot, the continent's, with only the hair darker: no skin colour is shown or suggested (David).
 - Size is still that of the old dot (`size`); a figure is 3.2 times as high (`TALL`) and stands 1 below its place (`OVER`, `UNDER`). They turn with the scene but lean back when seen from above, so on the map they are seen from the front. Phase 3 can use the same shapes in its shader.
 - Priyanka, Rosa and João (`own` 1, 2, 3): dark clothes like their lines, a pale outline, and a sash, two stripes or a hem in their continent's colour. `drawThree` in `main.ts` draws them in all steps; Priyanka is one object from the first step to the climb, and again at `adam`. Where Rosa and João are shown together they step a little aside.
 - In the big tree people grow with the picture as the reader comes closer, up to `LARGEST`.
+- Steps `parents` to `line` stand on a pale map (`onMap` in `story.ts`), seen from the angle of `grandmother`, so the map is there from `india` to `sample` (David).
 - The world's lines start without figures, except Priyanka's: 8,000 would hide the map.
 - 60 frames a second in headless Chrome on the Mac on `doubling`, `folding`, `line`, `cousins`, `climb` and `sons`, also as an emulated phone with the processor slowed four times. No real phone was tried.
 - `sample` still shows a thousand small figures and `merging` its sketch; phases 3 and 4 replace them.

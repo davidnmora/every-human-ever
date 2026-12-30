@@ -200,6 +200,11 @@ export function script(f: Facts): Step[] {
     const span = below + MAP_YEAR - f.oldest(row) + space;
     return { foot: -below, span, years: span, reach: f.oldest(row) - 0.5 };
   };
+  /** The tree stands on her hexagon, on a pale map seen as in the step before, with room for the map below it. */
+  const onMap = <T extends { foot: number; span: number }>(shot: T) => {
+    const below = 0.1 * shot.span;
+    return { ...close, ...shot, foot: shot.foot - below, span: shot.span + below, turn: aside.turn, tilt: aside.tilt, face: 0.3, ring: 0.6 };
+  };
   const last = f.rows - 1;
   /** The same picture as of the whole tree, but on the axis on which all of the rest is told. */
   const line = (() => {
@@ -256,19 +261,19 @@ export function script(f: Facts): Step[] {
       note: 'How do we know? Mothers pass a small piece of DNA, in the cell’s mitochondria, to their children almost unchanged. Comparing it between people today shows whose mothers’ lines are closely related.',
     },
     parents: {
-      shot: { ...close, ...tree(3, 14) }, seconds: 3.6,
+      shot: { ...onMap(tree(3, 14)), ...(f.aspect > 1 && { years: 0.8 * tree(3, 14).years }) }, seconds: 3.6,
       text: `How did Priyanka become one of Eve’s ${billions(f.humans / 1e9)} descendants? Let’s go <b>back in time</b>, starting with her parents, grandparents and great-grandparents.`,
     },
     doubling: {
-      shot: { ...close, ...tree(ten, 22), counts: 1 }, seconds: 4.5,
+      shot: { ...onMap(tree(ten, 22)), counts: 1 }, seconds: 4.5,
       text: `Each generation back, <b>the tree doubles</b>. ${inWords(ten)[0].toUpperCase()}${inWords(ten).slice(1)} generations ago, around ${near(f.middle(ten), 10)}, it has <b>${count(2 ** ten)} branches</b>.`,
     },
     folding: {
-      shot: { ...close, ...tree(last, 30), fold: 1 }, seconds: 3,
+      shot: { ...onMap(tree(last, 30)), fold: 1 }, seconds: 3,
       text: `It can’t double forever: ${count(f.crossing.back)} generations back it would need <b>more people than were alive</b>. So branches <b>share ancestors</b>.${f.folded ? ` This one ${who} fills <b>${inWords(f.folded.places)} places</b> in Priyanka’s tree.` : ''}`,
     },
     line: {
-      shot: { ...close, ...line, family: 0.2, line: 1 }, seconds: 2,
+      shot: { ...onMap(line), family: 0.2, line: 1 }, seconds: 2,
       text: 'Trees like this are too big to draw for everyone. So let’s follow only <b>one line per person</b>: their mother, her mother, her mother, and so on. It is called the <b>maternal line</b>, and each step on it is <b>one woman</b>.',
       note: 'That leaves out nearly all ancestors: every father, and every father’s mother.',
     },
