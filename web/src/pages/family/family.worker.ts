@@ -2,10 +2,9 @@ import { Countries, westToEast } from '../../model/countries.ts';
 import type { Layout, Population } from '../../model/data.ts';
 import { Descent, type DescentFile } from '../../model/descent.ts';
 import { Families } from '../../model/families.ts';
-import { hexX } from '../../model/hexgrid.ts';
-import { lineYears, roundOf, smoothed, type Round } from '../../model/lines.ts';
+import { lineYears, northward, ROUNDS, smoothed } from '../../model/lines.ts';
 import { People, same, type Id, type PeopleFile, type Person } from '../../model/people.ts';
-import { MAP_YEAR, Places } from '../../model/places.ts';
+import { Places } from '../../model/places.ts';
 
 export type Someone = Id & Person & { female: boolean };
 /** One generation of ancestors: everyone once, and for each the places in the next generation of their parents, or -1. */
@@ -29,8 +28,6 @@ export type Answer =
 
 let families: Families;
 let places: Places;
-/** Around the map, over the Bering Strait. */
-let round: Round;
 let current: Id | null = null;
 
 const know = (id: Id): Someone => ({ ...id, ...families.people.person(id), female: families.isFemale(id) });
@@ -38,7 +35,6 @@ const say = (answer: Answer) => postMessage(answer);
 /** Lets newer questions in. */
 const pause = () => new Promise((done) => setTimeout(done));
 
-const ROUNDS = 6;
 /** The route of a line on the map: where it was every 1,000 years, smoothed as in scripts/lines.ts. */
 function route(line: Someone[]): [number, number][] {
   const spots: [number, number][] = [places.spot(line[0].c, line[0].across, line[0].below, line[0].born)];
@@ -51,11 +47,13 @@ function route(line: Someone[]): [number, number][] {
     spots.push(places.spot(c, across, below, year));
     years.push(year);
   }
+  const raw = spots.slice();
+  for (let i = 1; i < spots.length; i++) spots[i] = northward(years, i, (n) => raw[n]) ?? raw[i];
   for (let n = 0; n < ROUNDS; n++) {
     const old = spots.map((s) => [...s]);
     for (let i = 1; i < spots.length; i++) {
       const next = old[Math.min(i + 1, spots.length - 1)];
-      spots[i] = [smoothed(old[i - 1][0], old[i][0], next[0], years[i], round), (old[i - 1][1] + 2 * old[i][1] + next[1]) / 4];
+      spots[i] = [smoothed(old[i - 1][0], old[i][0], next[0]), smoothed(old[i - 1][1], old[i][1], next[1])];
     }
   }
   return spots;
@@ -120,8 +118,6 @@ addEventListener('message', ({ data }: MessageEvent<Start | Question>) => {
     const descent = new Descent(data.descent, people.periods.length - 1);
     const { regions } = descent;
     families = new Families(people, descent);
-    const { q, r } = data.layout.at[data.layout.steps.indexOf(MAP_YEAR)];
-    round = roundOf(Array.from(q, (q, h) => hexX(q, r[h])));
     places = new Places(data.population, data.layout, new Countries(data.population, regions, westToEast(data.layout)), regions);
   } else if (data.ask === 'root') {
     void root(data.id, data.most);

@@ -1,3 +1,4 @@
+import { share } from './axis.ts';
 import type { Id } from './people.ts';
 
 /** lines.json and lines.bin: maternal lines from today to Eve. The format is described in data/FORMAT.md. */
@@ -65,35 +66,36 @@ export function parseLines(head: LinesHead, buffer: ArrayBuffer): Lines {
   return { ...head, joins, i, into, hexagon, x, y, c, k, region, first };
 }
 
+/** Places are smoothed over a few of the years: this is a picture of moves, not a record. */
+export const ROUNDS = 6;
+export const smoothed = (before: number, at: number, after: number) => (before + 2 * at + after) / 4;
+
 /**
- * The map goes around the Earth. Its left and right edges meet in the Bering Strait, so before this year the way between
- * Asia and the Americas leaves the picture at one edge and comes back in at the other. Later moves are drawn across the map.
+ * The way from the Americas back to Siberia. In reality it was short, over the Bering Strait. But on our map the two are at
+ * opposite edges, so lines have to cross the picture. They do it in one calm curve along the northern edge, spread over
+ * more years than the move took.
  */
-export const AROUND = -5000;
-/** The edge, and how far it is around the map. */
-export type Round = { edge: number; width: number };
-const MARGIN = 5;
-export function roundOf(xs: Iterable<number>): Round {
-  let [least, most] = [Infinity, -Infinity];
-  for (const x of xs) [least, most] = [Math.min(least, x), Math.max(most, x)];
-  return { edge: least - MARGIN, width: most - least + 2 * MARGIN };
-}
-/** How far it is from one x to another, the shorter way. */
-export function apart(from: number, to: number, year: number, { width }: Round): number {
-  const d = to - from;
-  return year > AROUND || Math.abs(d) <= width / 2 ? d : d - Math.sign(d) * width;
-}
-const inside = (x: number, { edge, width }: Round) => (x < edge ? x + width : x >= edge + width ? x - width : x);
+const NORTH = { from: -12_000, to: -22_000, way: [[-132, 84], [-100, 104], [-10, 114], [70, 104]] };
 
-/** A place between two others, or their mean with the places before and after them. */
-export const between = (from: number, to: number, t: number, year: number, round: Round) => inside(from + t * apart(from, to, year, round), round);
-export const smoothed = (before: number, x: number, after: number, year: number, round: Round) =>
-  inside(x + (apart(x, before, year, round) + apart(x, after, year, round)) / 4, round);
-
-/** Where a way from one x to another has to be cut: the share of it that is done, the edge it leaves by and the one it comes back at. */
-export function cutAt(from: number, to: number, year: number, round: Round): { t: number; out: number; back: number } | null {
-  const d = apart(from, to, year, round);
-  if (d === to - from) return null;
-  const [out, back] = d < 0 ? [round.edge, round.edge + round.width] : [round.edge + round.width, round.edge];
-  return { t: Math.min(1, Math.max(0, (out - from) / d)), out, back };
+/**
+ * Puts the places of a line on that way, if it leads from the Americas to Asia. `spotAt` gives its place in any of the
+ * years, also after it has joined another; the result is the place in year `n`, or null if that one stays as it is.
+ */
+export function northward(years: number[], n: number, spotAt: (n: number) => ArrayLike<number>): [number, number] | null {
+  const year = years[n];
+  if (year >= NORTH.from || year <= NORTH.to) return null;
+  const [start, end] = [NORTH.from, NORTH.to].map((year) => spotAt(years.indexOf(year)));
+  if (!start || !end || start[0] > -90 || end[0] < 0) return null;
+  const points = [start, ...NORTH.way, end];
+  // A curve through all of the points, as fast on the long pieces as on the short ones.
+  const far = points.map((_, i) => (i ? Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]) : 0));
+  for (let i = 1; i < far.length; i++) far[i] += far[i - 1];
+  const t = share(NORTH.from, NORTH.to, year);
+  const gone = t * t * (3 - 2 * t) * far.at(-1)!;
+  let i = 1;
+  while (i < far.length - 1 && far[i] < gone) i++;
+  const u = (gone - far[i - 1]) / (far[i] - far[i - 1] || 1);
+  const [a, b, c, d] = [points[Math.max(0, i - 2)], points[i - 1], points[i], points[Math.min(points.length - 1, i + 1)]];
+  return [0, 1].map((k) =>
+    b[k] + 0.5 * u * (c[k] - a[k] + u * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + u * (3 * (b[k] - c[k]) + d[k] - a[k])))) as [number, number];
 }

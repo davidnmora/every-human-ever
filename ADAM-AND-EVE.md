@@ -121,3 +121,22 @@ As in phase 1 of `LINEAGES.md`: `data/lineage-research/` for facts and sources, 
 ## Decisions and results
 
 (Add here as phases finish.)
+
+### Phase 1, done 2026-12-29
+
+**The axis** (`web/src/model/axis.ts`): `height = a · ln(1 + years ago / a)` with `a` = 150 (`BEND`). Compared with 300: from the step back to 1480 to Eve the camera has to move away by 3 instead of 6 times, so the map stays larger. The years since 1480 are 22% of the height. The family tree has an even axis (`EVEN`); the bend is part of a `Shot` and changes on the way to `line`.
+- The camera does most of the zoom, squeezing the rest: `SHRINK` = 0.45 in `story.ts`. From `everyone` to `climb` lines shrink by about 1.7 times, and the map ends at about half of its largest width. The steps back to 1480 leave room above the lines on purpose: "shorter overall".
+- Places on a line are found by height (`share`), never by year. Close-ups of Eve and Adam are even again (`closeTo` in `main.ts`), because there a pixel is less than a float can tell apart on the bent axis.
+- The ruler shows rounder and rounder years going up. `grandmother` says it once.
+
+**The way from the Americas to Siberia** (`northward` in `lines.ts`): one curve north of the map, spread over 12,000 to 22,000 BC, before the smoothing. The world's lines and the three people's use the same function. `strait` and "About" say that the real way was short.
+
+**Free hands** (`web/src/pages/family/view.ts`): a `Shot` is a `Camera` and content, and the reader's `View` is an offset to it.
+- In the story the camera stays at its place on the map and in time while the step goes on (`keep`). Next sets off from the view as it is (`taken`): checked pixel by pixel on 16 steps.
+- What is shown depends on the shot, never on where the reader went (`away` in a `Shot`).
+- Pictures made for one step (village, merging) now stand in the scene, where their step is taken (`framed`), so they can be moved too. Phase 2 and 3 can build on this: everything is in one scene with one camera.
+- Eve's close-up is now a real zoom, along the last two lines into her two daughters.
+- In exploring, the plain wheel and the slider still zoom through time, and the camera's offset stays.
+- Frame rate: 60 per second on `folding`, `joao` and `everyone` to `eve` in headless Chrome on the Mac, also with the processor slowed four times. No real phone was tried.
+
+Left for later: `line` → `rosa` and `merging` → `everyone` still cross-fade (phase 4), and at the step after `doubling` more ancestors appear at once.

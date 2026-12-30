@@ -13,6 +13,8 @@ const smooth = (a: number, b: number, v: number) => {
 const NEIGHBOUR = continentColour(2);
 const OTHERS = INK.clone().lerp(GROUND, 0.35);
 const FAINT = 0.8;
+/** Height at which Eve stood in the picture before (`beside` in story.ts), where she starts. */
+const EVE_AT = 92 / 160;
 
 /** The made-up village: one row per generation, the first on top. Women are circles, men squares. */
 export class VillagePicture {
@@ -48,16 +50,16 @@ export class VillagePicture {
     return this.founders[slot];
   }
 
-  /** `eveAt` is the height at which Eve stood in the picture before, where she starts. One unit is the height of the room. */
-  draw(shot: Shot | null, aspect: number, height: number, eveAt: number, pixel: number) {
+  /** One unit is the height of the room; `place` is where that stands in the scene, `line` a pixel. */
+  draw(shot: Shot | null, aspect: number, height: number, place: Omit<Frame, 'strength' | 'width' | 'least'>, line: number, away: number) {
     const shown = shot ? shot.adam > 0 ? smooth(0.6, 1, shot.village) : shot.village > 0 ? 1 : 0 : 0;
-    const frame: Frame = { centre: [0, 0], scale: 1, year: 0, tall: 1, pixel, strength: shown, width: 1 / height, least: 0.8 };
-    if (shot && shown > 0) this.build(shot, aspect, height, eveAt);
+    const frame: Frame = { ...place, strength: shown, width: line * Math.min(1, place.scale * away), least: 0.8 };
+    if (shot && shown > 0) this.build(shot, aspect, height);
     this.strokes.frame(frame);
     this.dots.frame(frame);
   }
 
-  private build({ village: come, rows, sons, tally }: Shot, aspect: number, height: number, eveAt: number) {
+  private build({ village: come, rows, sons, tally }: Shot, aspect: number, height: number) {
     const { village, cast, last } = this;
     const width = Math.min(aspect * 0.94, 1.7);
     const step = width / COUPLES;
@@ -109,7 +111,7 @@ export class VillagePicture {
             if (slot === cast.eve) {
               // She stays while the others appear beside her.
               const t = smooth(0.2, 0.9, come);
-              [px, py, radius] = [lerp(0, px, t), lerp(eveAt, y, t), lerp(26, size * 1.35, t)];
+              [px, py, radius] = [lerp(0, px, t), lerp(EVE_AT, y, t), lerp(26, size * 1.35, t)];
             } else pale = lerp(1, pale, smooth(0.5, 1, come));
             this.founders.push({ x: px, y: py });
           }

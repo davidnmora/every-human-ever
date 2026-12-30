@@ -28,10 +28,10 @@ export class MergingPicture {
     this.dots.mesh.renderOrder = 9;
   }
 
-  /** One unit is the height of the room. */
-  draw(shown: number, aspect: number, height: number, pixel: number) {
+  /** One unit is the height of the room; `place` is where it stands in the scene, `line` a pixel. */
+  draw(shown: number, aspect: number, place: Omit<Frame, 'strength' | 'width' | 'least'>, line: number) {
     const strength = smooth(0.55, 1, shown);
-    const frame: Frame = { centre: [0, 0], scale: 1, year: 0, tall: 1, pixel, strength, width: 1 / height, least: 1 };
+    const frame: Frame = { ...place, strength, width: line, least: 1 };
     const wide = Math.min(1, (aspect * 0.86) / 1.0);
     if (strength > 0 && wide !== this.wide) this.build((this.wide = wide));
     this.strokes.frame(frame);

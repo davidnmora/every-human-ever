@@ -22,6 +22,12 @@
 .name.light { -webkit-text-stroke-color: #f7fbfa; }
 .name.wide { white-space: normal; width: 230px; color: var(--ink); }
 
+#to-view {
+  position: fixed; z-index: 1; right: var(--edge); bottom: max(26px, env(safe-area-inset-bottom)); padding: 9px 16px;
+  color: var(--ink); background: #f6f8f7; border-radius: 4px; box-shadow: 0 2px 12px rgb(20 37 44 / 0.25); font-weight: 600; white-space: nowrap;
+}
+#to-view[hidden] { display: none; }
+body:not(.story) #to-view { bottom: 210px; }
 #caption {
   position: fixed; left: var(--edge); bottom: 190px; width: min(300px, 26vw); text-wrap: pretty;
   paint-order: stroke fill; -webkit-text-stroke: 5px var(--ground); stroke-linejoin: round; pointer-events: none;
@@ -71,7 +77,6 @@
 #story-open { padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
 .story #story, .story #tale { display: block; }
 .story :is(footer, #year, #facts, #veil, #caption, #card) { display: none; }
-.story #family { cursor: default; }
 .story header { display: block; top: max(12px, env(safe-area-inset-top)); width: clamp(290px, 28vw, 410px); }
 #tale { margin-top: clamp(24px, 11vh, 110px); font-size: clamp(19px, 1.65vw, 25px); line-height: 1.36; text-wrap: pretty; }
 #tale b { font-weight: 740; }
@@ -96,6 +101,7 @@
 #skip { margin-left: auto; padding: 11px 0; font-size: 13px; color: var(--quiet); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 760px) {
+  .story #to-view { bottom: 96px; padding: 8px 12px; font-size: 14px; }
   .story header { width: auto; right: var(--edge); }
   .story h1 { display: none; }
   #tale { margin-top: 32px; font-size: 18px; line-height: 1.32; }

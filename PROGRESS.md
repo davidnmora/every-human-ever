@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** phase 1 of `ADAM-AND-EVE.md` (David's review of the family story: camera, figures, the million, a new opening, then Adam's tree). After it: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
+**Next:** phase 2 of `ADAM-AND-EVE.md` (figures instead of dots). Phase 1 (camera, axis, no wrapping) is done; its results are at the end of that file. Then the million, a new opening and Adam's tree. After it: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
 
 Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..31`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
 
@@ -22,6 +22,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-28: the hexagon map can turn into the real outlines, in the Equal Earth projection. `pipeline/outlines.py` exports `outlines.json`; `web/src/model/outlines.ts` (where each hexagon goes, what happens when), `web/src/render/outlines.ts`, `web/src/pages/hexmap/earth.ts`.
 - 2026-12-29, David's feedback on the family story: it now builds up to the hexagon map (steps 2-5) and shows everyone's lines in parts (steps 13-17). 25 steps.
 - 2026-12-29, `LINEAGES.md`, all five phases: research on maternal lines (`data/lineage-research/`), targets (`data/LINEAGE-TARGETS.md`), a new model of descent by 42 regions (`data/descent/`, `pipeline/regions.py`, `pipeline/descent.py`, `web/src/model/descent.ts`, `families.ts`), a comparison with 68 targets (`web/scripts/targets.ts`), and the family story in 31 steps with Rosa (Peru) and João (Brazil) in place of Reza.
+- 2026-12-29, phase 1 of `ADAM-AND-EVE.md`: no wrapping around the map's edge, one bent time axis, real zooms, and free hands in the story and in exploring.
 
 ## Decisions
 - Descent, 2026-12-29: people are numbered by region, not continent. Who descends from whom is a table of its own, fitted within sourced ranges; it is never inferred from gaps in population. Women and men have separate shares. The reasons are in `data/LINEAGE-TARGETS.md`.
@@ -29,7 +30,8 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - The term is "maternal line" (and "paternal line") everywhere. "Thread" is left once in "About", as an image.
 - Family story, steps 11-16: Rosa's line stays in the Americas, goes over the Bering Strait and meets Priyanka's outside Africa; João's crosses the Atlantic in the time of the slave trade and meets theirs much earlier. Steps 20-22, on all the Americas, repeat what these two lines showed. The words do not give either of them a people or a life story: they are simulated.
 - Family story, step 17 shows that a line is a sample of one in a million, step 18 what merging and thickness mean (`merging.ts`). A key to the widths stands beside every picture of everyone's lines, and the climb also says how many people were alive.
-- The Bering Strait: before 5000 BC a line between Asia and the Americas leaves the map at one side and comes back at the other (`cutAt` in `model/lines.ts`), instead of sweeping across Europe. Later crossings are drawn across the map.
+- The Bering Strait: lines from the Americas sweep along the northern edge of the map to Siberia (`northward` in `model/lines.ts`; David's wish: nothing leaves the picture). Later crossings are drawn across the map.
+- Family page: years get closer together going up (`model/axis.ts`), and the reader can pan, turn and zoom at any time (`pages/family/view.ts`). This overrides "equal lengths are always equal years" below, on this page only.
 - Notes in the story say what is measured, estimated or our own model where it first matters; "About" has it in full.
 - Family story, steps 2-5: India on the real map, the whole real map, the morph to hexagons, then Priyanka's hexagon. The morph is one step: a stop with hexagons of different sizes inside the real countries was too confusing (David). A `Shot` has `earth` (where the hexagons are) and `land` (how far the outlines cover them); `inParts` in `model/outlines.ts`. Steps have names (`ORDER` in `story.ts`), so one can be added without renumbering the code.
 - Family story, steps 19-23: the last 500 years, the Americas' ocean crossings, their 10,000 years apart, the way back to Siberia, and everyone back to Africa; then the climb. `single` in a `Shot` fades all lines but those marked as American. Lines have places every 50 years since 1500 (`lineYears` in `model/lines.ts`), because crossings were a blur before.

@@ -10,6 +10,7 @@ More:
 
 - [PLAN.md](PLAN.md): the design. [PROGRESS.md](PROGRESS.md): where things stand. [data/FORMAT.md](data/FORMAT.md): the exported files.
 - [data/LINEAGE-TARGETS.md](data/LINEAGE-TARGETS.md): how who descends from whom was modelled and how well it fits what is known. [data/lineage-research/](data/lineage-research/README.md): the sources.
+- Drawing choices worth knowing: on the family page years get closer together going up, and the way from Siberia to the Americas, really a short one over the Bering Strait, sweeps along the top because the map puts its two sides at opposite edges.
 - `make dev` runs the site (first `npm install` in `web/`). `make data` rebuilds the data (about a minute and a half; needs Python 3.12 and Node).
 - Every push to `main` deploys.
 

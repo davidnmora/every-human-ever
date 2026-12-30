@@ -2,12 +2,10 @@
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Families } from '../src/model/families.ts';
-import { PER_UNIT, smoothed } from '../src/model/lines.ts';
+import { northward, PER_UNIT, ROUNDS, smoothed } from '../src/model/lines.ts';
 import { STORY_PEOPLE } from '../src/pages/family/people.ts';
-import { DATA, descent, people, round, trace, years } from './trace.ts';
+import { DATA, descent, people, trace, years } from './trace.ts';
 
-/** Places are smoothed over a few of the years: this is a picture of moves, not a record. */
-const ROUNDS = 6;
 const { lines, eve, steps } = trace(new Families(people, descent), STORY_PEOPLE);
 
 // ---- Smooth, sort and write ----
@@ -17,12 +15,16 @@ function spotOf(line: number, y: number): number[] {
   while (y >= lines[line].spots.length && lines[line].into >= 0) line = lines[line].into;
   return lines[line].spots[Math.min(y, lines[line].spots.length - 1)];
 }
+{
+  const moved = lines.map(({ spots }, line) => spots.map((spot, y) => [...(northward(years, y, (n) => spotOf(line, n)) ?? spot.slice(0, 2)), spot[2]]));
+  moved.forEach((spots, line) => (lines[line].spots = spots));
+}
 for (let n = 0; n < ROUNDS; n++) {
   const next = lines.map(({ spots }, line) =>
     spots.map((spot, y) => {
       if (!y) return spot; // Lines start on their hexagon.
       const [a, b] = [spotOf(line, y - 1), spotOf(line, y + 1)];
-      return [smoothed(a[0], spot[0], b[0], years[y], round), (a[1] + 2 * spot[1] + b[1]) / 4, spot[2]];
+      return [smoothed(a[0], spot[0], b[0]), smoothed(a[1], spot[1], b[1]), spot[2]];
     }),
   );
   next.forEach((spots, line) => (lines[line].spots = spots));

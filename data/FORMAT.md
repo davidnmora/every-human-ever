@@ -152,8 +152,12 @@ a line always joins one that comes before it.
 | region of the place | u8 | `samples` |
 
 A line has a place for every one of `years` after the year in which it joins. Places are smoothed over a few thousand
-years. Before 5000 BC a line may leave the map at one side and come back at the other, over the Bering Strait
-(`cutAt` in `web/src/model/lines.ts`); then two places next to each other in time are more than half the map apart.
+years. The way from the Americas back to Siberia is drawn, not computed: in reality it was short, over the Bering Strait,
+but on the map the two are at opposite edges. So the lines cross the picture in one curve along its northern edge, spread
+over 12,000 to 22,000 BC (`northward` in `web/src/model/lines.ts`).
+
+Lines are straight between their places on the page's axis, on which years get closer together going up
+(`web/src/model/axis.ts`). So a place between two years is found by height (`share`), not by year.
 
 ## How parents are worked out
 

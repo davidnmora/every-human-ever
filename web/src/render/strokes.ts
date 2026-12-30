@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAP_YEAR } from '../model/places.ts';
 import { GROUND, INK } from './palette.ts';
 
 /** Where a drawing stands in the scene: years become heights, going up into the past. */
@@ -6,9 +7,11 @@ export type Frame = {
   /** The place (x and depth) that is in the middle, and scene units per unit of place. */
   centre: [number, number];
   scale: number;
-  /** The year at height 0, and scene units per year. */
+  /** The year at height 0, and scene units per year. With a bend (see model/axis.ts), the height above today at height 0,
+   * and scene units per year near today. */
   year: number;
   tall: number;
+  bend?: number;
   /** Scene units per pixel at distance 1. */
   pixel: number;
   /** 0: gone, 1: at full strength. */
@@ -26,17 +29,28 @@ const place = /* glsl */ `
   uniform vec2 uCentre;
   uniform float uScale;
   uniform vec2 uYears;    // year at height 0, height of a year
+  uniform float uBend;    // 0 for an even axis
   uniform float uPixel;
   uniform float uWidth;
   uniform float uLeast;
+  // The same as heightAt in model/axis.ts, or the years themselves, upside down.
+  float up(float year) {
+    if (uBend == 0.0) return -year;
+    float ago = ${MAP_YEAR.toFixed(1)} - year;
+    float x = ago / uBend;
+    // Close to 1 a logarithm is too coarse.
+    return x <= 0.0 ? ago : uBend * (x < 0.05 ? x * (1.0 - x * (0.5 - x * (1.0 / 3.0 - x * 0.25))) : log(1.0 + x));
+  }
   vec3 stand(vec3 at) {
-    return vec3((at.x - uCentre.x) * uScale, (uYears.x - at.y) * uYears.y, (at.z - uCentre.y) * uScale);
+    float height = uBend == 0.0 ? uYears.x - at.y : up(at.y) - uYears.x;
+    return vec3((at.x - uCentre.x) * uScale, height * uYears.y, (at.z - uCentre.y) * uScale);
   }
 `;
 const uniforms = () => ({
   uCentre: { value: new THREE.Vector2() },
   uScale: { value: 1 },
   uYears: { value: new THREE.Vector2() },
+  uBend: { value: 0 },
   uPixel: { value: 0 },
   uWidth: { value: 1 },
   uLeast: { value: 1 },
@@ -53,11 +67,12 @@ function apply(mesh: THREE.Mesh, frame: Frame) {
   u.uCentre.value.set(...frame.centre);
   u.uScale.value = frame.scale;
   u.uYears.value.set(frame.year, frame.tall);
+  u.uBend.value = frame.bend ?? 0;
   u.uPixel.value = frame.pixel;
   u.uWidth.value = frame.width;
   u.uLeast.value = frame.least;
   u.uStrength.value = frame.strength;
-  u.uUntil.value = frame.until ?? -1e9;
+  u.uUntil.value = Math.max(-1e9, frame.until ?? -1e9);
   u.uSingle.value = frame.single ?? 0;
   mesh.visible = frame.strength > 0.004;
 }
@@ -89,10 +104,11 @@ export class Strokes {
         attribute vec4 aTo;
         attribute vec3 aColour;
         attribute float aMark;
+        uniform float uUntil;
         uniform float uSingle;
         varying vec3 vColour;
         varying vec3 vAt;       // along in radii, across, length in radii
-        varying float vYear;
+        varying float vUp;
         varying float vSolid;
         void main() {
           vec4 a = viewMatrix * vec4(stand(aFrom.xyz), 1.0);
@@ -108,7 +124,7 @@ export class Strokes {
           view.xy += (vec2(-flow.y, flow.x) * position.y + flow * position.z) * r;
           float far = length(b.xy / -b.z - a.xy / -a.z) * -view.z / r;
           vAt = vec3(position.x * far + position.z, position.y, far);
-          vYear = mix(aFrom.y, aTo.y, position.x);
+          vUp = mix(up(aFrom.y), up(aTo.y), position.x) - up(uUntil);
           vColour = aColour;
           // Lines thinner than the least width are paler instead.
           vSolid = clamp(0.45 + 0.55 * wanted / (uLeast * unit), 0.0, 1.0);
@@ -121,13 +137,12 @@ export class Strokes {
       fragmentShader: /* glsl */ `
         uniform vec3 uGround;
         uniform float uStrength;
-        uniform float uUntil;
         varying vec3 vColour;
         varying vec3 vAt;
-        varying float vYear;
+        varying float vUp;
         varying float vSolid;
         void main() {
-          if (vYear < uUntil) discard;
+          if (vUp > 0.0) discard;
           float past = vAt.x < 0.0 ? vAt.x : max(0.0, vAt.x - vAt.z);
           float d = length(vec2(past, vAt.y));
           if (d > 1.0) discard;

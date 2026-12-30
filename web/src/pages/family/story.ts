@@ -1,4 +1,5 @@
 import { ADAM_BORN } from '../../model/adam.ts';
+import { BEND, EVEN, heightAt, yearAt, yearHeight } from '../../model/axis.ts';
 import type { Box } from '../../model/steps.ts';
 import { people as words, yearLabel } from '../../model/format.ts';
 import { MAP_YEAR } from '../../model/places.ts';
@@ -8,16 +9,25 @@ import { MAP_YEAR } from '../../model/places.ts';
  * sentences. The page draws any mix of two shots, so one picture turns into the next.
  */
 
-export type Shot = {
-  /** The year at the bottom of the picture, and the years in view. */
-  bottom: number;
+/** Where the picture is taken from. The reader can take it over (`main.ts`); all else in a shot goes on by itself. */
+export type Camera = {
+  /** The height at the bottom of the picture, above today, and the height of the picture. Both as in model/axis.ts. */
+  foot: number;
   span: number;
   /** The place on the map in the middle, and scene units per unit of the map. */
   x: number;
   y: number;
   map: number;
+  /** Years that would fill the picture where a family is drawn: how wide it is follows from that. */
+  years: number;
   turn: number;
   tilt: number;
+};
+export type Shot = Camera & {
+  /** How fast years get closer together going up. */
+  bend: number;
+  /** How much further away than it was meant the reader has taken the picture. 1 in every step; see `taken` in main.ts. */
+  away: number;
   /** How strongly each part is shown, 0 to 1. */
   family: number;
   counts: number;
@@ -102,6 +112,9 @@ export type Facts = {
   village: { women: number; ofAll: number; generations: number };
 };
 
+/** Height of the picture when the map is seen from above. */
+const ABOVE_SPAN = 900;
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Zooms keep one point of the picture in place, so years and places follow the scale and not the time. */
@@ -118,9 +131,16 @@ export function blend(a: Shot, b: Shot, t: number): Shot {
   }
   mix.span = a.span * (b.span / a.span) ** t;
   mix.map = a.map * (b.map / a.map) ** t;
+  mix.years = a.years * (b.years / a.years) ** t;
+  mix.bend = a.bend * (b.bend / a.bend) ** t;
+  mix.away = a.away * (b.away / a.away) ** t;
   const along = (from: number, to: number, at: number) => (Math.abs(to / from - 1) < 1e-3 ? t : (at - from) / (to - from));
   const inTime = along(a.span, b.span, mix.span);
-  for (const key of ['bottom', 'reach', 'tip', 'cursor'] as const) mix[key] = lerp(a[key], b[key], inTime);
+  mix.foot = lerp(a.foot, b.foot, inTime);
+  // Years by their height, so that the ends of lines move as steadily as the picture.
+  for (const key of ['reach', 'tip', 'cursor'] as const) {
+    mix[key] = a[key] === b[key] ? a[key] : yearAt(lerp(heightAt(a[key], mix.bend), heightAt(b[key], mix.bend), inTime), mix.bend);
+  }
   const inSpace = along(1 / a.map, 1 / b.map, 1 / mix.map);
   for (const key of ['x', 'y'] as const) mix[key] = lerp(a[key], b[key], inSpace);
   return mix;
@@ -141,46 +161,69 @@ const ORDER = [
 ] as const;
 const at = (name: (typeof ORDER)[number]) => ORDER.indexOf(name);
 export const [LAND, SIZED, HEXAGON, GRANDMOTHER] = [at('land'), at('sized'), at('hexagon'), at('grandmother')];
-export const [PARENTS, DOUBLING, ROSA_STEP, MEETING, JOAO_STEP, COUSINS] = [at('parents'), at('doubling'), at('rosa'), at('meeting'), at('joao'), at('cousins')];
+export const [PARENTS, DOUBLING, ROSA_STEP, MEETING, JOAO_STEP, COUSINS, MERGING] = [at('parents'), at('doubling'), at('rosa'), at('meeting'), at('joao'), at('cousins'), at('merging')];
 export const [EVERYONE, CROSSINGS, BRIDGE] = [at('everyone'), at('crossings'), at('bridge')];
 export const [CLIMB, EVE, BESIDE, MOTHERS, SONS, TALLY] = [at('climb'), at('eve'), at('beside'), at('mothers'), at('sons'), at('tally')];
 export const [ADAM, COUPLE, LAST] = [at('adam'), at('couple'), ORDER.length - 1];
 export { ADAM_BORN };
 
+/** The view that shows the least of the world's lines fills the picture with the map. */
+const NEAREST_TOP = 1480;
+/** How much of a zoom is made by squeezing the lines, as a power: 0 for none, 1 for all of it. */
+const SHRINK = 0.45;
+
 export function script(f: Facts): Step[] {
   const [homeX, homeY] = f.home;
-  /** Today is a little above the bottom, because the map needs room there. */
-  const upTo = (top: number, foot = 0.17) => {
-    const span = (MAP_YEAR - top) / (1 - foot);
-    return { bottom: MAP_YEAR + span * foot, span };
-  };
   const oblique = Math.min(f.aspect * 0.94, 1.6) / f.world.w;
+  /**
+   * The picture back to a year. To show more, the camera moves away: lines keep their shape, but for a small part (`SHRINK`),
+   * without which the map would get too small. Today is a little above the bottom, because the map needs room there.
+   */
+  const upTo = (top: number) => {
+    // The first and nearest of these pictures leaves some room above, so that the others do not have to go as far.
+    const full = heightAt(NEAREST_TOP) / 0.64;
+    const map = Math.max(1, heightAt(top) / 0.9 / full) ** (SHRINK - 1);
+    const foot = 0.04 + 0.13 * map;
+    const span = Math.max(full, heightAt(top) / (0.985 - foot));
+    return { bend: BEND, foot: -span * foot, span, map: oblique * map };
+  };
   const fit = (box: Box, share: number) => share * Math.min(f.aspect / box.w, 1 / box.h);
   const top = f.eveBorn - 9000;
-  const nothing = { family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, sample: 0, merge: 0, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0, couple: 0 };
+  const nothing = { away: 1, years: 1000, family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, sample: 0, merge: 0, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0, couple: 0 };
   const early = { reach: MAP_YEAR - 100, tip: MAP_YEAR, cursor: MAP_YEAR };
-  const close = { ...nothing, ...early, x: homeX, y: homeY, map: oblique, turn: 0, tilt: 0, family: 1 };
-  const above = { ...nothing, ...early, bottom: MAP_YEAR + 3000, span: 6000, turn: 0, tilt: 1.35, face: 1, ring: 1 };
-  const aside = { ...nothing, ...early, x: f.world.x, y: f.world.y, map: oblique, turn: 0.12, tilt: 0.4, face: 1, ring: 1 };
+  const close = { ...nothing, ...early, x: homeX, y: homeY, map: oblique, bend: EVEN, turn: 0, tilt: 0, family: 1 };
+  const above = { ...nothing, ...early, bend: BEND, foot: -ABOVE_SPAN / 2, span: ABOVE_SPAN, turn: 0, tilt: 1.35, face: 1, ring: 1 };
+  const aside = { ...nothing, ...early, x: f.world.x, y: f.world.y, turn: 0.12, tilt: 0.4, face: 1, ring: 1 };
   /** From just below her children to a generation. */
   const tree = (row: number, space: number) => {
-    const bottom = MAP_YEAR + 6 + space * 0.4;
-    return { bottom, span: bottom - f.oldest(row) + space, reach: f.oldest(row) - 0.5 };
+    const below = 6 + space * 0.4;
+    const span = below + MAP_YEAR - f.oldest(row) + space;
+    return { foot: -below, span, years: span, reach: f.oldest(row) - 0.5 };
   };
+  const last = f.rows - 1;
+  /** The same picture as of the whole tree, but on the axis on which all of the rest is told. */
+  const line = (() => {
+    const { foot, years } = tree(last, 30);
+    const top = f.oldest(last) - 30;
+    return { bend: BEND, foot, years, span: heightAt(top) - foot, reach: f.oldest(last) - 0.5, tip: f.oldest(last) - 200 };
+  })();
   const real = { ...above, ring: 0, earth: 1, land: 1 };
   /** Everyone's lines back to a year, which is where the picture ends. */
-  const lines = (top: number) => ({ ...aside, ...upTo(top), ring: 0, world: 1, cursor: top });
+  const lines = (top: number) => ({ ...aside, ...upTo(top), ring: 0, world: 1, cursor: top, tip: top });
   const americas = { single: 1, focus: 1 };
-  const last = f.rows - 1;
   const ten = Math.min(10, last);
   /** Some of the three people's lines back to a year, and on beyond the top of the picture if they are to meet. */
   const own = (top: number, beyond = false) => ({ ...aside, ...upTo(top), line: 1, tip: beyond ? top * 1.2 : top });
   const siblings = [f.family.brothers && several(f.family.brothers, 'brother'), f.family.sisters && several(f.family.sisters, 'sister')].filter(Boolean).join(' and ');
   const who = f.folded?.female ? 'woman' : 'man';
 
+  /** So close to someone long ago that 160 years fill the picture. */
+  const beside = (year: number) => {
+    const [span, far] = [160 * yearHeight(year), upTo(top)];
+    return { bend: BEND, foot: heightAt(year) - 92 * yearHeight(year), span, years: 160, map: (far.map * far.span) / span };
+  };
   const besideEve = {
-    ...close, family: 0, eve: 1, x: f.evePlace[0], y: f.evePlace[1],
-    bottom: f.eveBorn + 92, span: 160, tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
+    ...close, family: 0, world: 1, eve: 1, x: f.evePlace[0], y: f.evePlace[1], ...beside(f.eveBorn), tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
   };
   const village = { ...besideEve, eve: 0, village: 1 };
   const { women, ofAll, generations } = f.village;
@@ -209,7 +252,7 @@ export function script(f: Facts): Step[] {
     },
     grandmother: {
       shot: { ...aside, ...upTo(top) }, seconds: 3.6,
-      text: `Geneticists call her <b>Mitochondrial Eve</b>. She lived roughly <b>150,000 years ago</b>. Today is at the bottom; <b>up is the past</b>.`,
+      text: `Geneticists call her <b>Mitochondrial Eve</b>. She lived roughly <b>150,000 years ago</b>. Today is at the bottom; <b>up is the past</b>, and higher up, the same distance is <b>more years</b>.`,
       note: 'How do we know? Mothers pass a small piece of DNA, in the cell’s mitochondria, to their children almost unchanged. Comparing it between people today shows whose mothers’ lines are closely related.',
     },
     parents: {
@@ -225,7 +268,7 @@ export function script(f: Facts): Step[] {
       text: `It can’t double forever: ${count(f.crossing.back)} generations back it would need <b>more people than were alive</b>. So branches <b>share ancestors</b>.${f.folded ? ` This one ${who} fills <b>${inWords(f.folded.places)} places</b> in Priyanka’s tree.` : ''}`,
     },
     line: {
-      shot: { ...close, ...tree(last, 30), family: 0.2, line: 1, tip: f.oldest(last) - 200 }, seconds: 2,
+      shot: { ...close, ...line, family: 0.2, line: 1 }, seconds: 2,
       text: 'Trees like this are too big to draw for everyone. So let’s follow only <b>one line per person</b>: their mother, her mother, her mother, and so on. It is called the <b>maternal line</b>, and each step on it is <b>one woman</b>.',
       note: 'That leaves out nearly all ancestors: every father, and every father’s mother.',
     },
@@ -240,8 +283,8 @@ export function script(f: Facts): Step[] {
     },
     strait: {
       shot: { ...own(-27_000), pair: 1 }, seconds: 5,
-      text: `Around ${near(f.rosa.away, 1000)}, Rosa’s line reaches the <b>first Americans</b>. They came from <b>Siberia</b>, over land that is now under the sea. So the line leaves the picture <b>on the left</b> and comes back <b>on the right</b>: the Earth is round.`,
-      note: 'DNA and old campsites give the rough date and the way, and both are debated. The exact path of this one line is our model’s.',
+      text: `Around ${near(f.rosa.away, 1000)}, Rosa’s line reaches the <b>first Americans</b>. They came from <b>Siberia</b>, over land that is now under the sea. That way was <b>short</b>. It only looks long because our map has the two at opposite edges.`,
+      note: 'The date and the way are rough, and debated. We draw the crossing slower than it was, so that you can follow it.',
     },
     meeting: {
       shot: { ...own(f.rosa.meet * 1.22, true), pair: 1 }, seconds: 5,
@@ -264,7 +307,7 @@ export function script(f: Facts): Step[] {
       note: 'Each small dot is 1,000 people.',
     },
     merging: {
-      shot: { ...close, bottom: MAP_YEAR + 3000, span: 6000, family: 0, merge: 1 }, seconds: 3,
+      shot: { ...close, bend: BEND, foot: -ABOVE_SPAN / 2, span: ABOVE_SPAN, family: 0, merge: 1 }, seconds: 3,
       text: 'Going back, lines never mix or split. They only <b>merge</b>, where two people had the same foremother. We draw a line <b>thicker</b> the <b>more of today’s lines</b> have merged into it.',
       note: 'So a thick line means many descendants today. It does not mean that many people were alive back then.',
     },
@@ -285,7 +328,7 @@ export function script(f: Facts): Step[] {
     },
     bridge: {
       shot: { ...lines(-27_000), ...americas }, seconds: 6, about: 'Americas',
-      text: `Then all of them lead over the edge of the picture to <b>Siberia</b>, as Rosa’s did. By 15,000 BC only <b>${count(f.americas.founders)} lines</b> are left: millions of people today go back to a <b>small group of women</b>.`,
+      text: `Then all of them sweep over to <b>Siberia</b>, as Rosa’s did. By 15,000 BC only <b>${count(f.americas.founders)} lines</b> are left: millions of people today go back to a <b>small group of women</b>.`,
       note: 'DNA studies count at least 15 founding maternal lines. Their people seem to have lived cut off, in or near today’s Bering Strait, for thousands of years.',
     },
     africa: {
@@ -328,8 +371,8 @@ export function script(f: Facts): Step[] {
     },
     couple: {
       shot: {
-        ...close, family: 0, adam: 1, couple: 1, x: f.adamPlace[0], y: f.adamPlace[1],
-        bottom: ADAM_BORN.dot + 92, span: 160, tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
+        ...close, family: 0, world: 0.4, adam: 1, couple: 1, x: f.adamPlace[0], y: f.adamPlace[1],
+        ...beside(ADAM_BORN.dot), tip: f.eveBorn, cursor: f.eveBorn, reach: f.eveBorn,
       },
       seconds: 5,
       text: 'Adam had children with <b>at least one woman</b>. Why isn’t <b>she</b> Eve? His line runs through <b>sons</b>, hers through <b>daughters</b>. His never ended. Hers <b>most likely did</b>, and Eve is a different woman, from <b>much later</b>.',

@@ -9,7 +9,7 @@ import { parseLayout, type Population } from '../src/model/data.ts';
 import { Descent } from '../src/model/descent.ts';
 import { Families } from '../src/model/families.ts';
 import { hexX, hexY } from '../src/model/hexgrid.ts';
-import { lineYears, roundOf } from '../src/model/lines.ts';
+import { lineYears } from '../src/model/lines.ts';
 import { People, type Id, type PeopleFile } from '../src/model/people.ts';
 import { MAP_YEAR, Places } from '../src/model/places.ts';
 
@@ -21,8 +21,6 @@ export const people = new People(read('people.json') as PeopleFile);
 export const descent = new Descent(read('descent.json'), people.periods.length - 1);
 export const countries = new Countries(population, descent.regions, westToEast(layout));
 export const places = new Places(population, layout, countries, descent.regions);
-const today = layout.at[layout.steps.indexOf(MAP_YEAR)];
-export const round = roundOf(Array.from(today.q, (q, h) => hexX(q, today.r[h])));
 export const years = [MAP_YEAR, ...lineYears(people.start)];
 
 /** `into` is the line it joins, `joins` the year. A spot is x, y and region, for every one of `years` after that. */

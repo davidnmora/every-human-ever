@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JOAO, PRIYANKA, ROSA } from '../pages/family/people.ts';
+import { BEND, EVEN, heightAt, share, yearAt } from './axis.ts';
 import { descent, families, layout, lines, people, population } from './fixtures.ts';
-import { AROUND, between, cutAt, roundOf, smoothed } from './lines.ts';
 import { same, type Id } from './people.ts';
 import { MAP_YEAR } from './places.ts';
 
@@ -76,12 +76,30 @@ test('lines join others that go back further, so that no weight is lost', () => 
   for (let l = 1; l < lines.count; l++) assert.ok(lines.into[l] < l);
 });
 
-test('the way between Asia and the Americas goes around the edge of the map', () => {
-  const round = roundOf([0, 90]);
-  assert.deepEqual(round, { edge: -5, width: 100 });
-  assert.equal(cutAt(10, 80, 1000, round), null);
-  assert.equal(cutAt(10, 40, AROUND - 1, round), null);
-  assert.deepEqual(cutAt(10, 80, AROUND - 1, round), { t: 0.5, out: -5, back: 95 });
-  assert.equal(between(10, 80, 2 / 3, AROUND - 1, round), 90);
-  assert.equal(smoothed(5, 0, 85, AROUND - 1, round), -2.5);
+test('the way from the Americas back to Siberia is one curve along the northern edge of the map', () => {
+  const placeAt = (l: number, year: number) => {
+    while (l && lines.joins[l] >= year) l = lines.into[l];
+    const at = lines.first[l] + lines.years.indexOf(year);
+    return [lines.x[at], lines.y[at]];
+  };
+  const l = lineOf(ROSA);
+  const way = lines.years.filter((year) => year <= -11_000 && year >= -23_000).map((year) => placeAt(l, year));
+  assert.ok(way[0][0] < -90 && way.at(-1)![0] > 50);
+  way.slice(1).forEach(([x], i) => assert.ok(Math.abs(x - way[i][0]) < 60, 'spread over many of the years'));
+  // North of Europe and Africa all the way.
+  for (const [x, y] of way) if (x > -80 && x < 60) assert.ok(y > 85, `${x}, ${y}`);
+});
+
+test('no line jumps from one side of the map to the other before people crossed oceans', () => {
+  for (let l = 0; l < lines.count; l++) {
+    for (let s = lines.first[l] + 1; s < lines.first[l + 1]; s++) {
+      if (lines.years[s - lines.first[l]] < -5000) assert.ok(Math.abs(lines.x[s] - lines.x[s - 1]) < 90);
+    }
+  }
+});
+
+test('the axis can be read both ways, and its bend is without a corner', () => {
+  for (const year of [2100, 2025, 1500, -12_000, -143_000]) for (const bend of [BEND, EVEN]) assert.ok(Math.abs(yearAt(heightAt(year, bend), bend) - year) < 0.01);
+  assert.ok(Math.abs(heightAt(1000, EVEN) - 1025) < 0.1);
+  assert.ok(Math.abs(share(1000, -1000, yearAt((heightAt(1000) + heightAt(-1000)) / 2)) - 0.5) < 1e-9);
 });
