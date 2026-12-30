@@ -1,0 +1,81 @@
+id,kind,where,year,group,value,low,high,sure,use,source
+us-american,mix,USA,1500,america,5,3,8,medium,fit,"Hammer 2006, Lao 2010 and census weights, our calculation (fathers-americas.md)"
+us-european,mix,USA,1500,west-eurasia,75,69,80,medium,fit,As above
+us-african,mix,USA,1500,africa,12,9,15,medium,check,As above; 27-30 percent of African Americans' paternal lines are European
+us-asian,mix,USA,1500,east-south-asia,8,5,11,medium,fit,As above
+canada-american,mix,CAN,1500,america,4,2,7,low,fit,No paternal study found; from the census
+canada-european,mix,CAN,1500,west-eurasia,74,64,80,low,fit,As above
+mexico-american,mix,MEX,1500,america,31,24,42,medium,fit,"Martinez-Cortes 2012, n=659, ten towns, not weighted"
+mexico-european,mix,MEX,1500,west-eurasia,65,53,73,medium,fit,As above
+central-american,mix,region:central-america,1500,america,35,20,50,low,fit,"Panama 22 (n=408), El Salvador 31-49, Guatemala: Ladino 25, Maya 94"
+cuba-group-american,mix,region:antilles-spanish,1500,america,1,0,5,high,fit,"Cuba 0, Puerto Rico 0 (n=121), Dominican Republic 3 (n=182)"
+cuba-group-european,mix,region:antilles-spanish,1500,west-eurasia,71,60,82,medium,fit,"79, 85, 59"
+cuba-group-african,mix,region:antilles-spanish,1500,africa,27,15,38,medium,check,"20, 15, 38"
+haiti-african,mix,HTI JAM,1500,africa,73,63,82,high,fit,"Simms 2012: Haiti 77 (n=123), Jamaica 67 (n=159)"
+andes-american,mix,region:andes,1500,america,32,18,46,low,fit,"Colombia 8, Ecuador 34, Bolivia 28 (n=226), Peru 76 (Sandoval 2025, n=1,585; Lima 59), weighted by us"
+andes-european,mix,region:andes,1500,west-eurasia,60,45,76,low,check,"Colombia 79-88, Ecuador 61, Bolivia 65, Peru 15-23"
+andes-african,mix,region:andes,1500,africa,7,3,12,medium,fit,"Colombia 5-16, Ecuador 5, Bolivia 7"
+venezuela-american,mix,region:venezuela,1500,america,4,0,15,low,fit,"Almost none in 13 towns (abstract, 615 people of both sexes); no exact number"
+brazil-american,mix,BRA,1500,america,2.4,0.5,8,medium,fit,"Nunes 2025 (n=2,723), quoted in Tavares 2026; Resque 2016: 8 percent at most"
+brazil-european,mix,BRA,1500,west-eurasia,71,64,90,medium,fit,As above; Resque 2016: 86-96 by region
+brazil-african,mix,BRA,1500,africa,25,10,32,medium,fit,As above; Resque 2016: 15 percent at most
+chile-american,mix,region:chile,1500,america,8,3,15,medium,check,"Chile 8 (n=978), eastern Paraguay under 8"
+argentina-american,mix,region:argentina,1500,america,5,1,11,medium,fit,"Argentina 5 (n=246), Uruguay 0-5"
+argentina-european,mix,region:argentina,1500,west-eurasia,92,84,98,medium,fit,"Argentina 94, Uruguay 93-99"
+australia-indigenous,mix,AUS,1500,oceania,1.4,0.6,2.8,low,fit,"Census, and 44 percent of Aboriginal men with an Indigenous line (Nagle 2016, n=657)"
+australia-european,mix,AUS,1500,west-eurasia,74,63,82,low,fit,As above
+newzealand-pacific,mix,NZL,1500,oceania,17,11,24,low,check,"Maori descent, 40 percent of men with a European line (Underhill 2001), other Pacific peoples"
+southafrica-local,mix,region:south-africa,-1000,region:south-africa zambezi,6,3,13,medium,fit,"A and B2b: 5 percent of 343 Bantu speakers (Naidoo 2010), more in Khoe-San; B2a not counted"
+southafrica-eurasian,mix,ZAF,1500,west-eurasia,11,8,15,low,check,"White 7 percent of people, Coloured 8 percent with 38 percent European lines (Quintana-Murci 2010)"
+zambezi-local,mix,region:zambezi,-1000,region:south-africa zambezi,2,0.5,8,medium,fit,"Maputo 1.3 Khoe-San and 1.3 other foragers (Rowold 2014, n=78)"
+ethiopia-eurasian,mix,region:nile,-30000,eurasia,22,11,34,low,fit,"J and T: Ethiopia 17-31, Somalia 15, Sudan 30-40; partly second-hand"
+northafrica-african,mix,region:north-africa,-3000,africa,10,4,17,low,fit,"Bekada 2013: 6-17 percent, but some of it is E-M35"
+madagascar-asian,mix,MDG,500,asia,21,15,30,high,check,"Pierron 2017, 1,554 men in 257 villages; 50 percent of mothers in the same study"
+arabia-african,mix,citizens:arabia,-3000,africa,11,5,20,low,fit,Abu-Amero 2009: 10-14; Bekada 2013: 15
+europe-steppe,mix,region:europe-west europe-north europe-south,-3000,region:europe-east,50,38,63,medium,fit,"R1b-M269 and R1a: Spain 67, Netherlands about 60, Italy about 43, less in the Balkans; weighted by us"
+europe-farmers,mix,region:europe-west europe-north europe-south,-7500,region:near-east iran arabia,27,14,42,low,fit,"G2a, J2, E-V13, T; some came later (our estimate)"
+europe-african,mix,region:europe-south europe-west europe-north europe-east,-500,africa,1.5,0.2,5,low,fit,No good figure; as for mothers
+britain-steppe,mix,GBR,-3000,region:europe-east,62,48,78,medium,check,"R1b and R1a: England about 62, Scotland 80; over 90 percent of 52 Bronze Age men (Olalde 2018)"
+kazakh-eastern,mix,region:central-asia,-3000,region:siberia china-north china-south korea,40,27,56,low,check,"Kazakhs 65-70 (Khussainova 2022, n=1,171), Uzbeks about 40, Tajiks few; weighted by us"
+iran-western,mix,IRN,-3000,region:near-east iran arabia europe-east europe-south central-asia north-africa,90,82,96,medium,fit,"Grugni 2012, n=938"
+india-western,mix,IND,-12000,region:near-east iran central-asia europe-east arabia europe-south,45,28,66,medium,fit,"R1a, J, G without L and R2, whose origin is disputed; 67 percent with them (1000 Genomes), 50-90 in Silva 2017"
+india-steppe,mix,IND,-3000,region:europe-east central-asia,20,12,30,medium,fit,"R1a: 17.5 percent of Indian men (Silva 2017), 13 in Tamil Nadu (n=1,680), 27 in 1000 Genomes"
+pakistan-western,mix,PAK,-12000,region:near-east iran central-asia europe-east arabia europe-south,75,58,92,low,fit,"Lahore 92 with L and R2 (n=48), the north-west over 75"
+pakistan-steppe,mix,PAK,-3000,region:europe-east central-asia,38,24,52,low,check,"R1a: Lahore 35 (n=48), the north-west 50 (n=678)"
+india-eastern,mix,IND,-3000,region:china-south china-north southeast-mainland southeast-islands siberia,4,1.5,9,medium,fit,"1000 Genomes 2, Dravidian speakers 2.5, Munda 61 and Tibeto-Burman speakers 86 (Chaubey 2011)"
+bengal-eastern,mix,region:bengal,-3000,region:china-south china-north southeast-mainland southeast-islands siberia,16,8,32,low,check,"Bangladesh 12 (n=42), Tharu in Nepal 40"
+southchina-northern,mix,region:china-south,-3000,region:china-north,65,45,85,low,fit,Wen 2004 has more northern lines among fathers than mothers; its number (82 percent?) seen only second-hand
+japan-jomon,mix,JPN,-1500,region:japan,38,32,50,medium,fit,"D1a2 and C1a1: 37 percent of 2,390 men (Sato 2014); D1a2 alone 35 (Watanabe 2019); Hammer 2006 says 40"
+islands-local,mix,region:southeast-islands,-3000,region:southeast-islands,77,60,88,low,check,15-20 percent out of Taiwan (Soares 2016)
+siberia-european,mix,region:siberia,1500,west-eurasia,72,58,85,low,fit,"No paternal figure found; Russians 85 percent of Siberia, with Mongolia"
+polynesia-asian,mix,region:pacific,-1500,asia,29,17,47,medium,fit,"28 percent of native Polynesians, 66 Melanesian (Kayser 2006, n over 400)"
+adam,date,all,,,254,190,307,medium,fit,Thousand years ago. Karmin 2015: 254 (192-307); Petr 2020: 249 (213-293); 190 without A00
+exit-lineages,lines,outside-africa,-53000,,3,2,5,medium,fit,"C, D and FT (Haber 2019)"
+exit-larger,largest,outside-africa,-53000,,90,78,96,medium,fit,FT; C and D are the rest
+sampled-100,sampled-lines,1000-genomes,-98000,,4,3,8,medium,fit,"Lines of 1,243 men in 26 places (Poznik 2016), counted by us in two ways"
+sampled-70,sampled-lines,1000-genomes,-68000,,8,5,14,medium,fit,As above
+sampled-50,sampled-lines,1000-genomes,-48000,,19,13,32,medium,fit,As above
+sampled-40,sampled-lines,1000-genomes,-38000,,27,20,45,medium,check,As above
+sampled-20,sampled-lines,1000-genomes,-18000,,66,48,100,medium,fit,As above
+sampled-10,sampled-lines,1000-genomes,-8000,,203,150,270,medium,check,As above
+sampled-5,sampled-lines,1000-genomes,-3000,,600,450,780,low,fit,As above; dates this recent are rough
+america-founders,lines,native-america,-14500,,4,3,9,medium,fit,"Q-M3, Q-Z780, C-MPB373, perhaps C-P39 (Pinotti 2019)"
+america-eastern,line-mix,native-america,-25000,region:siberia china-north central-asia korea,95,80,100,medium,fit,The nearest relatives of all founders are Siberian
+america-america,meet,native-america/native-america,,,14,11,22,medium,fit,"1000 Genomes, Q only, n=37"
+america-china,meet,native-america/region:china-north,,,50,40,60,medium,check,1000 Genomes (fathers_meet.py)
+india-america,meet,IND/native-america,,,48,38,58,medium,fit,As above
+britain-britain,meet,GBR/GBR,,,25,14,38,medium,fit,"As above: 23, without recent immigrants"
+europe-europe,meet,region:europe-west/region:europe-west,,,31,20,43,medium,fit,"As above: 29, without recent immigrants"
+china-china,meet,CHN/CHN,,,34,25,46,medium,fit,As above
+india-india,meet,IND/IND,,,51,40,60,medium,check,As above
+japan-japan,meet,JPN/JPN,,,52,38,64,medium,fit,"As above; two groups, D and O, that meet 70-80 thousand years ago"
+nigeria-nigeria,meet,NGA/NGA,,,22,12,40,low,fit,14 for Yoruba and Esan; about 27 with the north
+europe-china,meet,region:europe-west/CHN,,,52,44,62,medium,fit,As above
+europe-india,meet,region:europe-west/IND,,,49,40,59,medium,check,As above
+europe-nigeria,meet,region:europe-west/NGA,,,77,66,100,medium,fit,As above
+britain-close,close,GBR,10000,,50,33,65,medium,fit,"Percent of pairs within 10,000 years: 56 of those without recent immigrants"
+europe-close,close,region:europe-west,10000,,42,27,56,medium,check,As above: 48
+nigeria-close,close,NGA,10000,,35,18,58,low,fit,"44 for Yoruba and Esan, fewer with the north; many pairs lie just beyond, at 10-11 thousand"
+china-close,close,CHN,10000,,5,2,14,medium,fit,As above; Yan 2014's three founders give 6
+india-close,close,IND,10000,,12,5,21,medium,fit,As above
+japan-close,close,JPN,10000,,13,6,23,medium,check,As above

@@ -203,3 +203,12 @@ Left for later from phase 1: `line` → `rosa` and `merging` → `everyone` stil
 - The generations after the tenth now grow in at `folding` instead of appearing at once.
 - Checked: 41 pictures per step, compared one after another, on desktop and as an emulated phone: no step starts with a cut. 60 frames a second in headless Chrome on the Mac, also as a phone with the processor slowed four times. No real phone was tried.
 - For phase 7: `sacred`, `tree` and `end` are ready for Adam's lines. `end` says that his is only a sketch so far.
+
+### Phase 5, done 2026-12-29
+
+Targets, results of the model as it is, and notes for phases 6 and 7 are in `data/LINEAGE-TARGETS.md`, in the part on fathers; sources in `data/lineage-research/fathers-*.md`.
+- 80 targets in `data/descent/targets-fathers.csv`, apart from the mothers' because those are fitted to `targets.csv`. 19 are marked `check` and must stay out of the fitting.
+- The words: "paternal line", for everyone, women too.
+- Without any fitting, the fathers' side misses about half of today's mixes. The `men` factors in `moves.csv` need fitting, and men need unequal success that runs in the paternal line.
+- Adam stays at 252,000 BC. His band should become 305,000 to 188,000 BC (`web/src/model/adam.ts`, and the words of `adam`); left for phase 7, which rewrites that step.
+- Not found: a share of northern fathers in southern China read at its source, and any figure for Canada, Honduras or Siberia's Russians.

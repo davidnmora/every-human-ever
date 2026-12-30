@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** phase 5 of `ADAM-AND-EVE.md` (Adam: research and targets). Phases 1 (camera, axis, no wrapping), 2 (figures), 3 (the million) and 4 (the story) are done; their results, and the table of steps, are at the end of that file. After Adam's tree: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
+**Next:** phase 6 of `ADAM-AND-EVE.md` (Adam: model and rebuild); start from the part on fathers in `data/LINEAGE-TARGETS.md`. Phases 1 (camera, axis, no wrapping), 2 (figures), 3 (the million), 4 (the story) and 5 (Adam: research and targets) are done; their results, and the table of steps, are at the end of that file. After Adam's tree: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
 
 Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..33`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
 
@@ -26,6 +26,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-29, phase 2 of `ADAM-AND-EVE.md`: people are figures, not dots, on the family page and the map tree (`web/src/render/figures.ts`).
 - 2026-12-29, phase 3 of `ADAM-AND-EVE.md`: every hexagon is a crowd of exactly a million people (`web/src/model/crowd.ts`, `web/src/render/crowd.ts`); steps `among` and `sample` go down to Priyanka and out again. 32 steps.
 - 2026-12-29, phase 4 of `ADAM-AND-EVE.md`: the story opens and ends with Eve, Adam and the whole tree by night; merging is shown on the real lines (`web/src/pages/family/neighbours.ts`); every step carries something over from the one before. 33 steps.
+- 2026-12-29, phase 5 of `ADAM-AND-EVE.md`: research on paternal lines (`data/lineage-research/fathers-*.md`) and 80 targets (`data/descent/targets-fathers.csv`), 19 of them kept out of the fitting. Nothing on the site changed.
 
 ## Decisions
 - Step numbers in the entries below are those of the time they were written. The steps as they are now are in the table in `ADAM-AND-EVE.md`, phase 4.
