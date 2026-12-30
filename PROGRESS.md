@@ -1,8 +1,8 @@
 # Progress
 
-**Next:** phase 3 of `ADAM-AND-EVE.md` (the million). Phases 1 (camera, axis, no wrapping) and 2 (figures) are done; their results are at the end of that file. Then a new opening and Adam's tree. After it: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
+**Next:** phase 4 of `ADAM-AND-EVE.md` (the story: new opening, merging on the real map, order of steps). Phases 1 (camera, axis, no wrapping), 2 (figures) and 3 (the million) are done; their results are at the end of that file. Then Adam's tree. After it: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..31`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..32`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -24,13 +24,14 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-29, `LINEAGES.md`, all five phases: research on maternal lines (`data/lineage-research/`), targets (`data/LINEAGE-TARGETS.md`), a new model of descent by 42 regions (`data/descent/`, `pipeline/regions.py`, `pipeline/descent.py`, `web/src/model/descent.ts`, `families.ts`), a comparison with 68 targets (`web/scripts/targets.ts`), and the family story in 31 steps with Rosa (Peru) and João (Brazil) in place of Reza.
 - 2026-12-29, phase 1 of `ADAM-AND-EVE.md`: no wrapping around the map's edge, one bent time axis, real zooms, and free hands in the story and in exploring.
 - 2026-12-29, phase 2 of `ADAM-AND-EVE.md`: people are figures, not dots, on the family page and the map tree (`web/src/render/figures.ts`).
+- 2026-12-29, phase 3 of `ADAM-AND-EVE.md`: every hexagon is a crowd of exactly a million people (`web/src/model/crowd.ts`, `web/src/render/crowd.ts`); steps `among` and `sample` go down to Priyanka and out again. 32 steps.
 
 ## Decisions
 - Descent, 2026-12-29: people are numbered by region, not continent. Who descends from whom is a table of its own, fitted within sourced ranges; it is never inferred from gaps in population. Women and men have separate shares. The reasons are in `data/LINEAGE-TARGETS.md`.
 - Descent: `HISTORY` in `families.ts` picks one of many equally possible draws. After any change to `people.json`, `descent.json` or the rules, run `targets.ts` for several histories, choose one, pick the story's people again (`web/src/pages/family/people.ts`) and run `lines.ts`. `story.test.ts` fails if they no longer fit the words.
 - The term is "maternal line" (and "paternal line") everywhere. "Thread" is left once in "About", as an image.
 - Family story, steps 11-16: Rosa's line stays in the Americas, goes over the Bering Strait and meets Priyanka's outside Africa; João's crosses the Atlantic in the time of the slave trade and meets theirs much earlier. Steps 20-22, on all the Americas, repeat what these two lines showed. The words do not give either of them a people or a life story: they are simulated.
-- Family story, step 17 shows that a line is a sample of one in a million, step 18 what merging and thickness mean (`merging.ts`). A key to the widths stands beside every picture of everyone's lines, and the climb also says how many people were alive.
+- Family story, steps 17 and 18 (`among`, `sample`) show that a line is a sample of one in a million, step 19 what merging and thickness mean (`merging.ts`). A key to the widths stands beside every picture of everyone's lines, and the climb also says how many people were alive.
 - The Bering Strait: lines from the Americas sweep along the northern edge of the map to Siberia (`northward` in `model/lines.ts`; David's wish: nothing leaves the picture). Later crossings are drawn across the map.
 - Family page: years get closer together going up (`model/axis.ts`), and the reader can pan, turn and zoom at any time (`pages/family/view.ts`). This overrides "equal lengths are always equal years" below, on this page only.
 - Notes in the story say what is measured, estimated or our own model where it first matters; "About" has it in full.

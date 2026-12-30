@@ -18,6 +18,90 @@ const [MARK, WHOLE] = [6, 10];
 
 const n = (v: number) => v.toFixed(4);
 
+/** Draws one person: the colour at a place, measured in heights from the feet, and the distance from the outline. */
+export const person = /* glsl */ `
+  /** Height in pixels; cosine and sine of the turn and of the tilt. */
+  float high;
+  vec4 seenAs;
+  /** A place on the axis of the figure, or in front of it, as seen. */
+  vec2 seen(float y, float front) {
+    return vec2(-front * seenAs.y, y * seenAs.z - front * seenAs.x * seenAs.w);
+  }
+  /** Two balls and the cone around them: distance from the outline, and the direction of the surface. */
+  float cone(vec2 p, vec2 a, vec2 b, float ra, float rb, out vec3 normal) {
+    vec2 q0 = p - a;
+    vec2 ab = b - a;
+    float h = dot(ab, ab);
+    vec2 q = vec2(abs(q0.x * ab.y - q0.y * ab.x), dot(q0, ab)) / h;
+    float d = ra - rb;
+    vec2 c = vec2(sqrt(max(1e-6, h - d * d)), d);
+    float k = c.x * q.y - c.y * q.x;
+    float t = clamp(k / c.x, 0.0, 1.0);
+    vec2 out2 = (q0 - ab * t) / mix(ra, rb, t);
+    normal = vec3(out2, sqrt(max(0.0, 1.0 - dot(out2, out2))));
+    float m = dot(q, q);
+    if (k < 0.0) return sqrt(h * m) - ra;
+    if (k > c.x) return sqrt(h * (m + 1.0 - 2.0 * q.y)) - rb;
+    return dot(c, q) - ra;
+  }
+  float ball(vec2 p, vec2 a, float r, out vec3 normal) {
+    vec2 q = (p - a) / r;
+    normal = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
+    return length(p - a) - r;
+  }
+  /** The direction (up, to the front) that a seen one has on the figure itself. */
+  vec2 local(vec3 v) {
+    float toward = v.z * seenAs.z - v.y * seenAs.w;
+    return vec2(v.y * seenAs.z + v.z * seenAs.w, toward * seenAs.x - v.x * seenAs.y);
+  }
+  float inside(float d) { return clamp(0.5 - d * high, 0.0, 1.0); }
+
+  vec3 person(vec2 at, float tall, vec4 angles, bool female, float own, vec3 tone, out float whole) {
+    high = tall;
+    seenAs = angles;
+    vec3 nBody, nHead, nHair;
+    float body = female
+      ? cone(at, seen(0.235, 0.0), seen(0.60, 0.0), 0.235, 0.105, nBody)
+      : cone(at, seen(0.140, 0.0), seen(0.53, 0.0), 0.140, 0.215, nBody);
+    vec2 crown = seen(0.83, 0.0);
+    float head = ball(at, crown, 0.155, nHead);
+    float hair = female ? cone(at, seen(0.835, -0.045), seen(0.63, -0.07), 0.195, 0.165, nHair) : 1.0;
+    whole = min(min(body, head), hair);
+
+    // One colour from head to foot, like a piece in a game: it is no one's skin.
+    vec3 plain = own > 0.0 ? mix(uInk, vec3(1.0), 0.09) : tone;
+    vec3 clothes = plain;
+    vec3 dark = own > 0.0 ? uInk * 0.55 : mix(tone * 0.45, uInk, 0.45);
+    if (own > 0.0) {
+      // On the surface, so that it goes around the figure.
+      float up = (at.y + nBody.z * 0.2 * seenAs.w) / seenAs.z;
+      float band = own < 1.5 ? abs(up - 0.42 - 0.75 * nBody.x * 0.2) - 0.055
+        : own < 2.5 ? abs(abs(up - 0.37) - 0.085) - 0.04
+        : up - 0.2;
+      clothes = mix(clothes, mix(tone, vec3(1.0), 0.3), inside(band));
+    }
+    // Shapes are flat when small: light needs room to be seen.
+    float round = smoothstep(16.0, 60.0, high);
+    vec3 sun = normalize(vec3(-0.45, 0.65, 0.62));
+    vec3 lit = 1.0 + round * 0.42 * (vec3(dot(nBody, sun), dot(nHead, sun), dot(nHair, sun)) - 0.55);
+    // The head throws a little shade on the shoulders.
+    lit.x -= round * 0.16 * smoothstep(0.09, 0.0, head);
+    vec2 facing = local(nHead);
+    // A line for the edge of the hair: up and to the back.
+    float cap = (female ? -0.16 : -0.05) - dot(facing, vec2(0.80, -0.60));
+    vec3 face = mix(plain * lit.y, dark * lit.y, clamp(0.5 - cap * 0.155 * high, 0.0, 1.0));
+
+    bool behind = seenAs.x >= 0.0;
+    vec3 colour = dark * lit.z;
+    colour = mix(colour, clothes * lit.x, inside(body));
+    // A fine line sets the head off from the body.
+    colour = mix(colour, dark, inside(head - 0.9 / high - 0.008) * smoothstep(12.0, 24.0, high) * 0.7);
+    colour = mix(colour, face, inside(head));
+    if (!behind) colour = mix(colour, dark * lit.z, inside(hair));
+    return colour;
+  }
+`;
+
 /**
  * People: a head and a body, without faces. A woman is wide at the bottom and has long hair; a man is wide at the shoulders.
  * They are round bodies made of balls and cones, which look the same worked out per pixel as built of triangles, but stay
@@ -79,81 +163,13 @@ export class Figures {
         varying float vHigh;
         varying vec4 vSeen;
 
-        /** A place on the axis of the figure, or in front of it, as seen. */
-        vec2 seen(float y, float front) {
-          return vec2(-front * vSeen.y, y * vSeen.z - front * vSeen.x * vSeen.w);
-        }
-        /** Two balls and the cone around them: distance from the outline, and the direction of the surface. */
-        float cone(vec2 p, vec2 a, vec2 b, float ra, float rb, out vec3 normal) {
-          vec2 q0 = p - a;
-          vec2 ab = b - a;
-          float h = dot(ab, ab);
-          vec2 q = vec2(abs(q0.x * ab.y - q0.y * ab.x), dot(q0, ab)) / h;
-          float d = ra - rb;
-          vec2 c = vec2(sqrt(max(1e-6, h - d * d)), d);
-          float k = c.x * q.y - c.y * q.x;
-          float t = clamp(k / c.x, 0.0, 1.0);
-          vec2 out2 = (q0 - ab * t) / mix(ra, rb, t);
-          normal = vec3(out2, sqrt(max(0.0, 1.0 - dot(out2, out2))));
-          float m = dot(q, q);
-          if (k < 0.0) return sqrt(h * m) - ra;
-          if (k > c.x) return sqrt(h * (m + 1.0 - 2.0 * q.y)) - rb;
-          return dot(c, q) - ra;
-        }
-        float ball(vec2 p, vec2 a, float r, out vec3 normal) {
-          vec2 q = (p - a) / r;
-          normal = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
-          return length(p - a) - r;
-        }
-        /** The direction (up, to the front) that a seen one has on the figure itself. */
-        vec2 local(vec3 v) {
-          float toward = v.z * vSeen.z - v.y * vSeen.w;
-          return vec2(v.y * vSeen.z + v.z * vSeen.w, toward * vSeen.x - v.x * vSeen.y);
-        }
-        float inside(float d) { return clamp(0.5 - d * vHigh, 0.0, 1.0); }
-
+        ${person}
         void main() {
           bool female = vFemale > 0.5;
           float own = floor(vMore.y + 0.5);
-          vec3 nBody, nHead, nHair;
-          float body = female
-            ? cone(vAt, seen(0.235, 0.0), seen(0.60, 0.0), 0.235, 0.105, nBody)
-            : cone(vAt, seen(0.140, 0.0), seen(0.53, 0.0), 0.140, 0.215, nBody);
-          vec2 crown = seen(0.83, 0.0);
-          float head = ball(vAt, crown, 0.155, nHead);
-          float hair = female ? cone(vAt, seen(0.835, -0.045), seen(0.63, -0.07), 0.195, 0.165, nHair) : 1.0;
-          float whole = min(min(body, head), hair);
-
-          // One colour from head to foot, like a piece in a game: it is no one's skin.
+          float whole;
           vec3 plain = own > 0.0 ? mix(uInk, vec3(1.0), 0.09) : vColour;
-          vec3 clothes = plain;
-          vec3 dark = own > 0.0 ? uInk * 0.55 : mix(vColour * 0.45, uInk, 0.45);
-          if (own > 0.0) {
-            // On the surface, so that it goes around the figure.
-            float up = (vAt.y + nBody.z * 0.2 * vSeen.w) / vSeen.z;
-            float band = own < 1.5 ? abs(up - 0.42 - 0.75 * nBody.x * 0.2) - 0.055
-              : own < 2.5 ? abs(abs(up - 0.37) - 0.085) - 0.04
-              : up - 0.2;
-            clothes = mix(clothes, mix(vColour, vec3(1.0), 0.3), inside(band));
-          }
-          // Shapes are flat when small: light needs room to be seen.
-          float round = smoothstep(16.0, 60.0, vHigh);
-          vec3 sun = normalize(vec3(-0.45, 0.65, 0.62));
-          vec3 lit = 1.0 + round * 0.42 * (vec3(dot(nBody, sun), dot(nHead, sun), dot(nHair, sun)) - 0.55);
-          // The head throws a little shade on the shoulders.
-          lit.x -= round * 0.16 * smoothstep(0.09, 0.0, head);
-          vec2 at = local(nHead);
-          // A line for the edge of the hair: up and to the back.
-          float cap = (female ? -0.16 : -0.05) - dot(at, vec2(0.80, -0.60));
-          vec3 face = mix(plain * lit.y, dark * lit.y, clamp(0.5 - cap * 0.155 * vHigh, 0.0, 1.0));
-
-          bool behind = vSeen.x >= 0.0;
-          vec3 colour = dark * lit.z;
-          colour = mix(colour, clothes * lit.x, inside(body));
-          // A fine line sets the head off from the body.
-          colour = mix(colour, dark, inside(head - 0.9 / vHigh - 0.008) * smoothstep(12.0, 24.0, vHigh) * 0.7);
-          colour = mix(colour, face, inside(head));
-          if (!behind) colour = mix(colour, dark * lit.z, inside(hair));
+          vec3 colour = person(vAt, vHigh, vSeen, female, own, vColour, whole);
 
           // Too small to be recognised: the marks of a family tree.
           float known = smoothstep(${n(MARK)}, ${n(WHOLE)}, vHigh);

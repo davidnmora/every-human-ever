@@ -1,5 +1,6 @@
 import { ADAM_BORN } from '../../model/adam.ts';
 import { BEND, EVEN, heightAt, yearAt, yearHeight } from '../../model/axis.ts';
+import { SPACE } from '../../model/crowd.ts';
 import type { Box } from '../../model/steps.ts';
 import { people as words, yearLabel } from '../../model/format.ts';
 import { MAP_YEAR } from '../../model/places.ts';
@@ -36,8 +37,7 @@ export type Shot = Camera & {
   line: number;
   pair: number;
   third: number;
-  /** The million people of a hexagon, and the sketch of lines that merge. */
-  sample: number;
+  /** The sketch of lines that merge. */
   merge: number;
   face: number;
   /** Where the hexagons are: on their own map (0) or inside the countries’ real outlines (1), and how far the land covers them there. */
@@ -114,6 +114,10 @@ export type Facts = {
 
 /** Height of the picture when the map is seen from above. */
 const ABOVE_SPAN = 900;
+/** Two places are far apart if so many pictures would fit between them. */
+const FAR = 4;
+/** The same among the people of a hexagon: Priyanka's line leaves the picture before it gets to her mother. */
+const NEAR_SPAN = 40;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -143,6 +147,13 @@ export function blend(a: Shot, b: Shot, t: number): Shot {
   }
   const inSpace = along(1 / a.map, 1 / b.map, 1 / mix.map);
   for (const key of ['x', 'y'] as const) mix[key] = lerp(a[key], b[key], inSpace);
+  // From one close-up to another far from it, the way leads up and down again, instead of past thousands of people.
+  const far = Math.hypot(b.x - a.x, b.y - a.y) * Math.min(a.map, b.map);
+  if (far > FAR) {
+    const part = Math.min(1, Math.max(0, (t - 0.2) / 0.6));
+    for (const key of ['x', 'y'] as const) mix[key] = lerp(a[key], b[key], part * part * (3 - 2 * part));
+    mix.map /= (far / FAR) ** Math.sin(Math.PI * t);
+  }
   return mix;
 }
 
@@ -156,11 +167,12 @@ const billions = (n: number) => `${n.toFixed(1)} billion`;
 
 const ORDER = [
   'priyanka', 'india', 'land', 'sized', 'hexagon', 'grandmother', 'parents', 'doubling', 'folding', 'line',
-  'rosa', 'alone', 'strait', 'meeting', 'joao', 'cousins', 'sample', 'merging',
+  'rosa', 'alone', 'strait', 'meeting', 'joao', 'cousins', 'among', 'sample', 'merging',
   'everyone', 'crossings', 'apart', 'bridge', 'africa', 'climb', 'eve', 'beside', 'mothers', 'sons', 'tally', 'adam', 'couple',
 ] as const;
 const at = (name: (typeof ORDER)[number]) => ORDER.indexOf(name);
 export const [LAND, SIZED, HEXAGON, GRANDMOTHER] = [at('land'), at('sized'), at('hexagon'), at('grandmother')];
+export const [AMONG, SAMPLE] = [at('among'), at('sample')];
 export const [PARENTS, DOUBLING, ROSA_STEP, MEETING, JOAO_STEP, COUSINS, MERGING] = [at('parents'), at('doubling'), at('rosa'), at('meeting'), at('joao'), at('cousins'), at('merging')];
 export const [EVERYONE, CROSSINGS, BRIDGE] = [at('everyone'), at('crossings'), at('bridge')];
 export const [CLIMB, EVE, BESIDE, MOTHERS, SONS, TALLY] = [at('climb'), at('eve'), at('beside'), at('mothers'), at('sons'), at('tally')];
@@ -189,7 +201,7 @@ export function script(f: Facts): Step[] {
   };
   const fit = (box: Box, share: number) => share * Math.min(f.aspect / box.w, 1 / box.h);
   const top = f.eveBorn - 9000;
-  const nothing = { away: 1, years: 1000, family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, sample: 0, merge: 0, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0, couple: 0 };
+  const nothing = { away: 1, years: 1000, family: 0, counts: 0, fold: 0, line: 0, pair: 0, third: 0, merge: 0, face: 0, earth: 0, land: 0, focus: 0, ring: 0, world: 0, single: 0, eve: 0, village: 0, rows: 0, sons: 0, tally: 0, adam: 0, couple: 0 };
   const early = { reach: MAP_YEAR - 100, tip: MAP_YEAR, cursor: MAP_YEAR };
   const close = { ...nothing, ...early, x: homeX, y: homeY, map: oblique, bend: EVEN, turn: 0, tilt: 0, family: 1 };
   const above = { ...nothing, ...early, bend: BEND, foot: -ABOVE_SPAN / 2, span: ABOVE_SPAN, turn: 0, tilt: 1.35, face: 1, ring: 1 };
@@ -306,10 +318,15 @@ export function script(f: Facts): Step[] {
       text: `Before that, João’s line stays <b>in Africa</b>. It meets the other two only around <b>${near(f.joao.meet, 1000)}</b>. So Rosa is closer to <b>Priyanka in India</b> than to João next door, <b>through mothers</b>.`,
       note: 'With real people, DNA gives the date. Small copying errors build up at a fairly steady rate, so more differences mean an older shared mother.',
     },
+    among: {
+      shot: { ...close, family: 0, line: 1, face: 1, ring: 1, bend: BEND, foot: -0.38 * NEAR_SPAN, span: NEAR_SPAN, map: 0.3 / SPACE, tip: MAP_YEAR - 400, turn: Math.PI / 6, tilt: 0.6 }, seconds: 8,
+      text: 'So a line can be drawn for <b>anyone</b>. But for whom? Let’s go down Priyanka’s, right <b>into her hexagon</b>. Here she is, among the people it stands for. <b>Every figure is one person</b>.',
+      note: 'They stand in rows so that they can be counted. Their places mean nothing else.',
+    },
     sample: {
-      shot: { ...above, x: homeX, y: homeY, map: 0.8 * Math.min(f.aspect / 1.8, 1 / 2.1), ring: 0, sample: 1 }, seconds: 4,
-      text: 'Now let’s do this for the whole world. Billions of lines are too many to draw, so we take <b>one person from each hexagon</b>: one out of <b>every million</b>. Priyanka stands for hers. The others have maternal lines, too. We just <b>don’t draw them</b>.',
-      note: 'Each small figure is 1,000 people.',
+      shot: { ...above, x: homeX, y: homeY, map: fit(f.india, 0.6), line: 1, tip: MAP_YEAR - 400 }, seconds: 16,
+      text: 'That was <b>one hexagon</b>, and <b>every other one</b> is a crowd like it. All of these people have maternal lines, too many to draw. So we pick <b>one person from each hexagon</b>, one out of <b>every million</b>. In hers, we picked <b>Priyanka</b>.',
+      note: 'The million are really there: zoom in on any hexagon to see them. Only countries’ last hexagons may have fewer.',
     },
     merging: {
       shot: { ...close, bend: BEND, foot: -ABOVE_SPAN / 2, span: ABOVE_SPAN, family: 0, merge: 1 }, seconds: 3,
@@ -389,6 +406,15 @@ export function script(f: Facts): Step[] {
 
 /** What to say while the village's lines end. */
 export const ENDING = 'Let’s follow <b>only mothers and daughters</b> again, this time <b>forward</b>. A woman’s line ends when she has <b>no daughters</b>, even if she has sons.';
+
+/** What to say on the way out of the crowd, by how many people are in the picture. */
+export function sofar(people: number): string {
+  if (people < 60) return 'This is <b>Priyanka</b>, and each of the others is <b>one person</b>, too.';
+  if (people < 1500) return 'Step back, and there are <b>hundreds</b> of people.';
+  if (people < 20_000) return 'Now there are <b>thousands</b>. That is a small town.';
+  if (people < 1e6) return 'Now there are <b>tens, then hundreds of thousands</b>: a whole city. They are too small to make out, but they are <b>all still there</b>.';
+  return 'And this is <b>one million people</b>. Together, they are <b>Priyanka’s hexagon</b>.';
+}
 
 /** What to say on the way up. */
 export function onTheWay(year: number): string {

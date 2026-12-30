@@ -37,12 +37,16 @@ export function keep(view: View, before: Scene, now: Scene, [turn, tilt]: Angles
   view.tilt += tilt - newTilt;
 }
 
+/** From this tilt on, what is seen is the map more than what stands on it. */
+const ABOVE = 0.9;
 const [right, up] = [new THREE.Vector3(), new THREE.Vector3()];
 /** Moves the middle of the picture to the right and up, as seen on the screen. */
 function shift(view: View, [turn, tilt]: Angles, across: number, high: number) {
   const [a, b] = [turn + view.turn, tilt + view.tilt];
   right.set(Math.cos(a), 0, -Math.sin(a));
   up.set(-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b));
+  // Seen from above, the picture is the ground. The middle stays on it, or one could not come close to the people there.
+  if (b > ABOVE) up.set(-Math.sin(a) / Math.sin(b), 0, -Math.cos(a) / Math.sin(b));
   view.x += right.x * across + up.x * high;
   view.y += up.y * high;
   view.z += right.z * across + up.z * high;

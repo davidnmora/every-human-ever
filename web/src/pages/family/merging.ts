@@ -1,5 +1,4 @@
-import { MAP_YEAR } from '../../model/places.ts';
-import { continentColour, GROUND, INK } from '../../render/palette.ts';
+import { continentColour, INK } from '../../render/palette.ts';
 import { Figures, type Figure } from '../../render/figures.ts';
 import { Strokes, type Frame, type Stroke } from '../../render/strokes.ts';
 
@@ -60,37 +59,6 @@ export class MergingPicture {
     add(all, null);
     this.labels.push({ x: 0, y: 0.075, text: '5 people today, 1 line each' });
     this.strokes.set(strokes);
-    this.dots.set(dots);
-  }
-}
-
-/** The million people of a hexagon: a small figure for every thousand. */
-export class SamplePicture {
-  readonly dots = new Figures();
-  private at = '';
-
-  constructor() {
-    this.dots.mesh.renderOrder = 7;
-  }
-
-  draw(shown: number, home: [number, number], frame: (strength: number, width: number, least: number) => Frame) {
-    const strength = smooth(0.5, 1, shown);
-    if (strength > 0 && this.at !== home.join()) this.build(home);
-    this.dots.frame(frame(strength, 0.0032, 1));
-  }
-
-  private build([x, y]: [number, number]) {
-    this.at = [x, y].join();
-    const dots: Figure[] = [];
-    const colour = GROUND.clone().lerp(INK, 0.06);
-    // Evenly spread, like the seeds of a sunflower, and cut to the hexagon.
-    for (let i = 1; dots.length < 1000; i++) {
-      const [r, turn] = [Math.sqrt(i / 1210), i * 2.399963];
-      const [dx, dy] = [r * Math.cos(turn), r * Math.sin(turn)];
-      const inside = [0, 1, 2].every((side) => Math.abs(dx * Math.cos((side * Math.PI) / 3) + dy * Math.sin((side * Math.PI) / 3)) < 0.835);
-      if (inside && r > 0.045) dots.push({ at: [x + dx, MAP_YEAR, -(y + dy)], colour, female: i % 2 > 0, size: 1 });
-      if (i > 3000) break;
-    }
     this.dots.set(dots);
   }
 }

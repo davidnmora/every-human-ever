@@ -4,6 +4,7 @@ import { SQRT3 } from '../model/hexgrid.ts';
 import { moves, type Hex as Stand } from '../model/moves.ts';
 import type { Places } from '../model/outlines.ts';
 import type { Step } from '../model/steps.ts';
+import { crowd, crowdUniforms } from './crowd.ts';
 import { continentColour, countryColour, GROUND, INK } from './palette.ts';
 
 const HEXAGON = 0;
@@ -26,6 +27,13 @@ const vertexShader = /* glsl */ `
   attribute vec2 aGoalSize;  // from, to
   uniform vec3 uPlace;     // where the outlines' origin is, and how large they are
   uniform vec4 uPhase;     // travel, close, fill, sink
+  #endif
+  // Only where one can come so close that people are seen (crowd.ts).
+  #ifdef CROWD
+  uniform vec2 uNear;
+  uniform vec2 uOwn[3];
+  flat varying vec3 vFrom;
+  flat varying vec2 vWho;
   #endif
   varying vec3 vColour;
   varying vec3 vEmpty;
@@ -76,6 +84,11 @@ const vertexShader = /* glsl */ `
     #endif
     size *= radius;
     vLevel = aLayer.x < 0.5 ? full : 2.0;
+    #ifdef CROWD
+    vFrom = vec3(centre - uNear, radius);
+    vWho = vec2(floor(aMove.z * 4.0 + 0.5) * 2048.0 + floor(aMove.w * 2.0 + 0.5), 0.0);
+    for (int i = 0; i < 3; i++) if (distance(aMove.zw, uOwn[i]) < 0.1) vWho.y = 1.0;
+    #endif
     vEdge = 1.0 - clamp(2.0 * pixel, 0.07, 0.3);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(centre + position.xy * size, 0.0, 1.0);
   }
@@ -83,18 +96,26 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   uniform vec3 uGround;
+  uniform vec3 uInk;
   uniform float uStrength;
   varying vec3 vColour;
   varying vec3 vEmpty;
   varying vec2 vAt;
   varying float vLevel;
   varying float vEdge;
+  #ifdef CROWD
+  ${crowd}
+  #endif
   void main() {
     // Distance from the centre, 1 at the edge. The part above the level is pale, inside a thin wall.
     vec2 p = abs(vAt);
     float out1 = max(p.x, 0.5 * p.x + 0.8660254 * p.y) / 0.8660254;
     bool empty = vAt.y > vLevel && out1 < vEdge;
-    gl_FragColor = vec4(mix(uGround, empty ? vEmpty : vColour, uStrength), 1.0);
+    vec3 colour = empty ? vEmpty : vColour;
+    #ifdef CROWD
+    if (uPeople > 0.0 && vAt.y <= vLevel) colour = withPeople(vColour, vLevel);
+    #endif
+    gl_FragColor = vec4(mix(uGround, colour, uStrength), 1.0);
   }
 `;
 
@@ -147,8 +168,8 @@ export class HexField {
   private readonly steps: Step[];
   private readonly population: Population;
 
-  /** With `earth`, the hexagons can also travel to places inside the countries' real outlines. */
-  constructor(layout: Layout, steps: Step[], population: Population, earth = false) {
+  /** With `earth`, the hexagons can also travel to places inside the countries' real outlines; with `people`, their million people can be seen. */
+  constructor(layout: Layout, steps: Step[], population: Population, earth = false, people = false) {
     this.population = population;
     this.layout = layout;
     this.steps = steps;
@@ -179,9 +200,10 @@ export class HexField {
       uStrength: { value: 1 },
       uPlace: { value: new THREE.Vector3(0, 0, 1) },
       uPhase: { value: new THREE.Vector4(0, 0, 0, 0) },
+      ...crowdUniforms(),
     };
     this.material = new THREE.ShaderMaterial({
-      defines: earth ? { EARTH: '' } : {},
+      defines: { ...(earth && { EARTH: '' }), ...(people && { CROWD: '' }) },
       vertexShader,
       fragmentShader,
       depthTest: false,

@@ -151,6 +151,16 @@ As in phase 1 of `LINEAGES.md`: `data/lineage-research/` for facts and sources, 
 - Steps `parents` to `line` stand on a pale map (`onMap` in `story.ts`), seen from the angle of `grandmother`, so the map is there from `india` to `sample` (David).
 - The world's lines start without figures, except Priyanka's: 8,000 would hide the map.
 - 60 frames a second in headless Chrome on the Mac on `doubling`, `folding`, `line`, `cousins`, `climb` and `sons`, also as an emulated phone with the processor slowed four times. No real phone was tried.
-- `sample` still shows a thousand small figures and `merging` its sketch; phases 3 and 4 replace them.
+- `merging` still shows its sketch; phase 4 replaces it.
 
 Left for later from phase 1: `line` → `rosa` and `merging` → `everyone` still cross-fade (phase 4), and at the step after `doubling` more ancestors appear at once.
+
+### Phase 3, done 2026-12-29
+
+**The crowd** is a shader on the hexagons (`web/src/render/crowd.ts`). For every pixel it works out who stands there and draws them with the same code as the figures (`person` in `figures.ts`). There are no separate real figures near the camera, so there is no seam. The rules of the grid, exactly 1,000,000 places, are in `web/src/model/crowd.ts` and tested; the shader repeats them.
+- **All** hexagons are crowds, at any step and in exploring. The reader can zoom from the map down to single people in any of them; partly filled hexagons have fewer.
+- Ground and people average to the hexagon's colour, which takes over between 6 and 2 pixels of height. Up close the ground is paler, so that people stand out.
+- Priyanka is in the middle of hers and as large as the others, until she would get too small to find; then she stays at the size she has on the map. Her line is drawn throughout.
+- One step became two: `among` (down to her) and `sample` (out to the map around India, 16 seconds, with a running count). They still come before `merging`; phase 4 changes the order. The end of `sample` is a map from above, from which `everyone` can go on.
+- Seen from above, panning and zooming now stay on the ground (`ABOVE` in `view.ts`). From the side, zooming at the map does not lead down to the people. Between two close-ups far apart the camera rises and comes down again (`FAR` in `story.ts`).
+- Checked: average colour from one frame to the next changes by less than 0.6 of 255 through the zoom, without pops. 60 frames a second in headless Chrome on the Mac at double resolution, also as an emulated phone with the processor slowed four times (its graphics chip was not slowed). No real phone was tried.
