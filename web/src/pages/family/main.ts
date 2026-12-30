@@ -1647,7 +1647,8 @@ $('#about-eve').textContent = `${yearLabel(roundly(eve.born))}, ${count(Math.rou
 $('#about-open').addEventListener('click', () => dialog.showModal());
 dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
 addEventListener('keydown', (e) => {
-  if (dialog.open || e.target === slider) return;
+  // With Alt, Ctrl or Cmd the keys are the browser's; in a slider or a field, that control's.
+  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).closest?.('input, select, textarea')) return;
   if (story) {
     if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) tell(story.at + 1);
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) tell(story.at - 1);
@@ -1745,13 +1746,15 @@ $('#to-view').addEventListener('click', goHome);
 
 const pointers = new Map<number, [number, number]>();
 let travelled = 0;
-let turning = false;
+let panning = false;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
-  turning = e.shiftKey || e.button === 2;
-  if (pointers.size === 1) travelled = 0;
+  // As in most 3D views: dragging turns; with Shift (or Ctrl, Cmd) or another button it pans.
+  panning = e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey;
+  // Two fingers are never a click.
+  travelled = pointers.size === 1 ? 0 : Infinity;
 });
 const tip = $('#tip');
 canvas.addEventListener('pointermove', (e) => {
@@ -1769,13 +1772,12 @@ canvas.addEventListener('pointermove', (e) => {
   const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
   move((view, limits) => {
     if (other) {
-      // Two fingers: what is between them follows them, by its place, size and direction.
-      const [was, is] = [before, now].map(([x, y]) => ({ reach: Math.hypot(x - other[0], y - other[1]) || 1, angle: Math.atan2(y - other[1], x - other[0]) }));
+      // Two fingers: what is between them follows them, and grows as they spread.
+      const [was, is] = [before, now].map(([x, y]) => Math.hypot(x - other[0], y - other[1]) || 1);
       views.pan(view, base, dx / 2, dy / 2, room.height);
-      views.zoom(view, base, was.reach / is.reach, ...fromMiddle((now[0] + other[0]) / 2, (now[1] + other[1]) / 2), room.height, limits);
-      views.turn(view, base, views.shortest(is.angle - was.angle), 0);
-    } else if (turning) views.turn(view, base, -dx * 0.006, dy * 0.004);
-    else views.pan(view, base, dx, dy, room.height);
+      views.zoom(view, base, was / is, ...fromMiddle((now[0] + other[0]) / 2, (now[1] + other[1]) / 2), room.height, limits);
+    } else if (panning) views.pan(view, base, dx, dy, room.height);
+    else views.turn(view, base, -dx * 0.006, dy * 0.004);
   });
 });
 const release = (e: PointerEvent) => pointers.delete(e.pointerId);
@@ -1789,10 +1791,9 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    // A pinch on a trackpad arrives as a wheel with Ctrl.
-    if (e.ctrlKey) move((view, limits) => views.zoom(view, base, Math.exp(clamp(e.deltaY, -50, 50) * 0.01), ...fromMiddle(e.clientX, e.clientY), room.height, limits));
-    else if (story) leaf(e.deltaY);
-    else zoomBy(e.deltaY * 0.0005);
+    // Some wheels count in lines. A pinch on a trackpad arrives as a wheel with Ctrl, in much smaller steps.
+    const by = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), ...(e.ctrlKey ? [-50, 50] : [-150, 150]) as [number, number]);
+    move((view, limits) => views.zoom(view, base, Math.exp(by * (e.ctrlKey ? 0.01 : 0.002)), ...fromMiddle(e.clientX, e.clientY), room.height, limits));
   },
   { passive: false },
 );
@@ -1958,18 +1959,6 @@ function tell(at: number) {
 }
 /** Set from outside the page, to look at one moment. */
 let held = false;
-/** One step per turn of the wheel, however long it runs on. */
-let turned = { time: 0, sum: 0, done: false };
-function leaf(amount: number) {
-  const now = performance.now();
-  if (now - turned.time > 180) turned = { time: now, sum: 0, done: false };
-  turned.time = now;
-  turned.sum += amount;
-  if (turned.done || Math.abs(turned.sum) < 40) return;
-  turned.done = true;
-  tell(story!.at + Math.sign(turned.sum));
-}
-
 function begin() {
   view = null;
   stop();
