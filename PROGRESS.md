@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** phase 6 of `ADAM-AND-EVE.md` (Adam: model and rebuild); start from the part on fathers in `data/LINEAGE-TARGETS.md`. Phases 1 (camera, axis, no wrapping), 2 (figures), 3 (the million), 4 (the story) and 5 (Adam: research and targets) are done; their results, and the table of steps, are at the end of that file. After Adam's tree: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
+**Next:** phase 7 of `ADAM-AND-EVE.md` (Adam in the story); start from "For the story" in `data/LINEAGE-TARGETS.md`. The lines are in `fathers.json` and `fathers.bin`, which the site does not load yet. Phases 1 to 6 are done; their results, and the table of steps, are at the end of that file. After Adam's tree: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
 
 Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..33`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
 
@@ -27,11 +27,13 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-29, phase 3 of `ADAM-AND-EVE.md`: every hexagon is a crowd of exactly a million people (`web/src/model/crowd.ts`, `web/src/render/crowd.ts`); steps `among` and `sample` go down to Priyanka and out again. 32 steps.
 - 2026-12-29, phase 4 of `ADAM-AND-EVE.md`: the story opens and ends with Eve, Adam and the whole tree by night; merging is shown on the real lines (`web/src/pages/family/neighbours.ts`); every step carries something over from the one before. 33 steps.
 - 2026-12-29, phase 5 of `ADAM-AND-EVE.md`: research on paternal lines (`data/lineage-research/fathers-*.md`) and 80 targets (`data/descent/targets-fathers.csv`), 19 of them kept out of the fitting. Nothing on the site changed.
+- 2026-12-29, phase 6 of `ADAM-AND-EVE.md`: paternal lines are simulated (`data/descent/moves-fathers.csv`, `clans.csv`, `families.ts`), compared with 80 targets, and saved in `fathers.bin`. Maternal lines are unchanged. In the family tree many distant fathers are now other people.
 
 ## Decisions
 - Step numbers in the entries below are those of the time they were written. The steps as they are now are in the table in `ADAM-AND-EVE.md`, phase 4.
 - Descent, 2026-12-29: people are numbered by region, not continent. Who descends from whom is a table of its own, fitted within sourced ranges; it is never inferred from gaps in population. Women and men have separate shares. The reasons are in `data/LINEAGE-TARGETS.md`.
 - Descent: `HISTORY` in `families.ts` picks one of many equally possible draws. After any change to `people.json`, `descent.json` or the rules, run `targets.ts` for several histories, choose one, pick the story's people again (`web/src/pages/family/people.ts`) and run `lines.ts`. `story.test.ts` fails if they no longer fit the words.
+- Fathers: `FATHERS` in `families.ts` picks the draw. After a change to the fathers' data run `pipeline/descent.py --fathers`, `targets.ts N --fathers` for several draws, choose by the targets marked `fit` only, then `lines.ts fathers`. A run that crashes prints no misses, so check that all 80 targets are there.
 - The term is "maternal line" (and "paternal line") everywhere. "Thread" is left once in "About", as an image.
 - Family story, steps 11-16: Rosa's line stays in the Americas, goes over the Bering Strait and meets Priyanka's outside Africa; João's crosses the Atlantic in the time of the slave trade and meets theirs much earlier. Steps 20-22, on all the Americas, repeat what these two lines showed. The words do not give either of them a people or a life story: they are simulated.
 - Family story, steps 17 and 18 (`among`, `sample`) show that a line is a sample of one in a million, step 19 what merging and thickness mean (now on the real lines, in `neighbours.ts`). A key to the widths stands beside every picture of everyone's lines, and the climb also says how many people were alive.
@@ -96,7 +98,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - The step to 1600 changes most, because the population of the Americas collapses.
 - Australia and Russia are flattened: large land, few people.
 - Map tree: Africa's trunk narrows sharply just before 10,000 BC, where our early curve meets the source's low figure. It ran at 60 frames a second in headless Chrome on the Mac, also with the processor slowed four times; no real phone was tried.
-- Family tree: a man's children take 1 to 2 seconds to find in recent centuries ("Looking for children"). Brothers and sisters are those of the same mother; half-siblings through the father are not shown. How often people moved is a guess, and it sets how soon ancestors repeat. 60 frames a second in headless Chrome on the Mac; no real phone was tried.
+- Family tree: a man's children take about a second to find ("Looking for children"), and in a few regions and centuries, mostly long ago, 5 to 30. Brothers and sisters are those of the same mother; half-siblings through the father are not shown. How often people moved is a guess, and it sets how soon ancestors repeat. 60 frames a second in headless Chrome on the Mac; no real phone was tried.
 - Descent: regions are blocks, so differences within a country hardly show. Many prehistoric shares are our own estimates. Eve's smaller branch has 22 million people here and probably about 100 million in reality. Two people from one country never share a foremother within 5,000 years here, which is rarer than in reality. More in `data/LINEAGE-TARGETS.md`.
 - `data/descent/stocks-2024.csv` was made from the UN's workbook by hand (`stocks.py`), not by `make data`.
 - Family story: the last six steps ran at 60 frames a second in headless Chrome on the Mac; so did the map steps. Checked on desktop and on an emulated phone, not on a real one.

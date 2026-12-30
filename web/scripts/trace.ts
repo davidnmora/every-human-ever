@@ -1,5 +1,5 @@
 /**
- * Follows the maternal line of one person per hexagon of today's map, back to where they all meet.
+ * Follows the maternal or paternal line of one person per hexagon of today's map, back to where they all meet.
  * Used by lines.ts, which saves them, and by targets.ts, which compares them with what is known.
  */
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { parseLayout, type Population } from '../src/model/data.ts';
 import { Descent } from '../src/model/descent.ts';
 import { Families } from '../src/model/families.ts';
 import { hexX, hexY } from '../src/model/hexgrid.ts';
+import { ADAM_BORN, DEEP_SPLITS } from '../src/model/adam.ts';
 import { lineYears } from '../src/model/lines.ts';
 import { People, type Id, type PeopleFile } from '../src/model/people.ts';
 import { MAP_YEAR, Places } from '../src/model/places.ts';
@@ -23,11 +24,15 @@ export const countries = new Countries(population, descent.regions, westToEast(l
 export const places = new Places(population, layout, countries, descent.regions);
 export const years = [MAP_YEAR, ...lineYears(people.start)];
 
+/** Years before our people begin, for the sketch of the oldest paternal lines. */
+export const DEEP_YEARS = Array.from({ length: Math.ceil((people.start - ADAM_BORN.dot) / 1000) }, (_, i) => people.start - 1000 * (i + 1));
+
 /** `into` is the line it joins, `joins` the year. A spot is x, y and region, for every one of `years` after that. */
 export type Line = { id: Id; hexagon: number; into: number; joins: number; spots: number[][]; weight: number; /** Its place among the ends of lines, latest first. */ end: number };
 
-/** The people in `first` have a line whatever the draw. */
-export function trace(families: Families, first: Id[]) {
+/** The people in `first` have a line whatever the draw. The same people are picked for both sides. */
+export function trace(families: Families, first: Id[], side: 'mothers' | 'fathers' = 'mothers') {
+  const parentOf = (id: Id) => (side === 'mothers' ? families.mother(id) : families.father(id));
   let seed = 20_261_228;
   const random = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -141,11 +146,18 @@ export function trace(families: Families, first: Id[]) {
     push(head);
   });
   let steps = 0;
-  while (heap.length > 1) {
+  /** Paternal lines that reach the first of our people without having met. */
+  const beyond: Head[] = [];
+  while (heap.length > (side === 'mothers' ? 1 : 0)) {
     const head = pop();
     heads.delete(families.key(head.id));
-    const mother = families.mother(head.id);
-    if (!mother) throw new Error('a mother line ended before it met the others');
+    const mother = parentOf(head.id);
+    if (!mother) {
+      if (side === 'mothers' || head.born > people.start + 200) throw new Error(`a line ended in ${Math.round(head.born)}, before it met the others`);
+      note(head, head.id, -Infinity);
+      beyond.push(head);
+      continue;
+    }
     steps++;
     note(head, head.id, head.born);
     const { born } = people.person(mother);
@@ -164,7 +176,28 @@ export function trace(families: Families, first: Id[]) {
     Object.assign(lines[stop], { into: keep, joins: born, end: steps });
     other.line = keep;
   }
+  if (side === 'fathers') {
+    // A sketch: they join the largest one at dates known from today's Y chromosomes, those with the fewest people last.
+    const [main, ...others] = beyond.map((head) => head.line).sort((a, b) => lines[b].weight - lines[a].weight);
+    const dates = [...DEEP_SPLITS, ADAM_BORN.dot];
+    while (dates.length < others.length) dates.unshift((people.start + dates[0]) / 2);
+    dates.splice(0, dates.length - others.length);
+    others.forEach((line, n) => {
+      const [from, to] = [lines[line].spots.at(-1)!, lines[main].spots.at(-1)!];
+      for (const year of DEEP_YEARS) {
+        if (year <= dates[n]) break;
+        const t = (year - people.start) / (dates[n] - people.start);
+        lines[line].spots.push([from[0] + t * (to[0] - from[0]), from[1] + t * (to[1] - from[1]), from[2]]);
+      }
+      lines[main].weight += lines[line].weight;
+      Object.assign(lines[line], { into: main, joins: dates[n], end: steps + 1 + n });
+    });
+    const last = lines[main].spots.at(-1)!;
+    for (const year of DEEP_YEARS) if (year > ADAM_BORN.dot) lines[main].spots.push(last);
+    Object.assign(lines[main], { joins: ADAM_BORN.dot, end: Infinity });
+    return { lines, eve: { id: null, born: ADAM_BORN.dot }, steps, beyond: beyond.length };
+  }
   const eve = heap[0];
   Object.assign(lines[eve.line], { joins: eve.born, end: Infinity });
-  return { lines, eve, steps };
+  return { lines, eve: { id: eve.id, born: eve.born }, steps, beyond: 1 };
 }

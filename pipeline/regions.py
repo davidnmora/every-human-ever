@@ -143,23 +143,34 @@ def yearly_population():
     return np.array(out).T
 
 
-# By this year all of today's lines may run through anyone.
+# By this year all of today's maternal lines may run through anyone. For fathers it depends on the region: clans.csv.
 EVERYONE = -1000
 
 
+def pool(alive, sizes, everyone):
+    """People among whom all of today's lines run, in one region at each period boundary: `sizes`, then ever more until in
+    the year `everyone` it is all."""
+    years, size = zip(*sizes)
+    size = np.log(size)
+    rate = (size[-1] - size[-2]) / (years[-1] - years[-2])
+    listed = np.where(PERIODS > years[-1], size[-1] + rate * (PERIODS - years[-1]), np.interp(PERIODS, years, size))
+    people = np.log(np.maximum(alive, 1e-9))
+    # The share that is missing after the last size shrinks evenly.
+    missing = max(0, np.interp(years[-1], PERIODS, people) - size[-1])
+    left = np.clip((everyone - PERIODS) / max(everyone - years[-1], 1), 0, 1)
+    later = np.where(PERIODS > years[-1], people - missing * left, -np.inf)
+    return np.minimum(alive, np.exp(np.minimum(np.maximum(listed, later), 40)))
+
+
 def kin(alive):
-    """People among whom all of today's maternal lines run, per region at each period boundary: `sizes`, then ever more
-    until in the year EVERYONE it is all."""
-    out = np.zeros_like(alive)
-    for i, r in enumerate(load()):
-        years, size = zip(*r["sizes"])
-        size = np.log(size)
-        rate = (size[-1] - size[-2]) / (years[-1] - years[-2])
-        listed = np.where(PERIODS > years[-1], size[-1] + rate * (PERIODS - years[-1]), np.interp(PERIODS, years, size))
-        people = np.log(np.maximum(alive[i], 1e-9))
-        # The share that is missing after the last size shrinks evenly.
-        missing = max(0, np.interp(years[-1], PERIODS, people) - size[-1])
-        left = np.clip((EVERYONE - PERIODS) / max(EVERYONE - years[-1], 1), 0, 1)
-        later = np.where(PERIODS > years[-1], people - missing * left, -np.inf)
-        out[i] = np.minimum(alive[i], np.exp(np.minimum(np.maximum(listed, later), 40)))
-    return out
+    """The pools of the maternal lines (regions.csv)."""
+    return np.array([pool(alive[i], r["sizes"], EVERYONE) for i, r in enumerate(load())])
+
+
+def clans(alive):
+    """The pools of the paternal lines (clans.csv)."""
+    with open(DESCENT / "clans.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [r["region"] for r in rows] == names()
+    sizes = [[tuple(map(float, p.split(":"))) for p in r["sizes"].split()] for r in rows]
+    return np.array([pool(alive[i], sizes[i], int(r["all"])) for i, r in enumerate(rows)])

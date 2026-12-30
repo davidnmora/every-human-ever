@@ -212,3 +212,12 @@ Targets, results of the model as it is, and notes for phases 6 and 7 are in `dat
 - Without any fitting, the fathers' side misses about half of today's mixes. The `men` factors in `moves.csv` need fitting, and men need unequal success that runs in the paternal line.
 - Adam stays at 252,000 BC. His band should become 305,000 to 188,000 BC (`web/src/model/adam.ts`, and the words of `adam`); left for phase 7, which rewrites that step.
 - Not found: a share of northern fathers in southern China read at its source, and any figure for Canada, Honduras or Siberia's Russians.
+
+### Phase 6, done 2026-12-29
+
+How the model works, its results and its misses are in `data/LINEAGE-TARGETS.md`, in the part on fathers.
+- 77 of 80 targets are met, 17 of the 19 set aside. Maternal lines are the same: same mothers, same joins, 0 of 68 missed.
+- Of 8,246 paternal lines 244 are left 10,000 BC (3,286 of the maternal ones), 21 in 50,000 BC and 3 in 150,000 BC, where our people begin. From there to Adam is a sketch, marked by `sketch` in `fathers.json`.
+- **For phase 7:** `fathers.bin` (0.6 MB) can be read with `parseLines`. Its people and hexagons are those of `lines.bin`, but in another order. `families.fatherLine(id)` gives one person's line. Lines cross from the Americas to Siberia as the mothers' do (`northward`).
+- **For phase 7:** mothers and fathers of today are as before, but Rosa's father line leaves the Americas in 1709 and João's in 1895. If another way suits the story better, pick other people; do not pick another draw for it.
+- Not changed: the mothers' generation is still 28 years, the fathers' comes to about 31.

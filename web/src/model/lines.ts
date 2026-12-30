@@ -1,10 +1,13 @@
 import { share } from './axis.ts';
 import type { Id } from './people.ts';
 
-/** lines.json and lines.bin: maternal lines from today to Eve. The format is described in data/FORMAT.md. */
+/** lines.json and lines.bin: maternal lines from today to Eve. fathers.json and fathers.bin: the paternal lines of the same people. The format is described in data/FORMAT.md. */
 export type LinesHead = {
   version: number;
+  /** Only in lines.json: Adam lived before our people begin. */
   eve: Id;
+  /** Only in fathers.json: before this year the lines are a sketch. */
+  sketch?: number;
   /** Years at which places are given, latest first. */
   years: number[];
   count: number;

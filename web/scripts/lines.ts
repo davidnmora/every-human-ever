@@ -1,12 +1,19 @@
-/** Saves the maternal lines of one person per hexagon as public/data/lines.json and lines.bin (see data/FORMAT.md). Run by `make data`. */
+/**
+ * Saves the lines of one person per hexagon (see data/FORMAT.md). Run by `make data`.
+ * `node web/scripts/lines.ts mothers` writes lines.json and lines.bin, `fathers` writes fathers.json and fathers.bin.
+ */
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Families } from '../src/model/families.ts';
 import { northward, PER_UNIT, ROUNDS, smoothed } from '../src/model/lines.ts';
 import { STORY_PEOPLE } from '../src/pages/family/people.ts';
-import { DATA, descent, people, trace, years } from './trace.ts';
+import { DATA, DEEP_YEARS, descent, people, trace, years as known } from './trace.ts';
 
-const { lines, eve, steps } = trace(new Families(people, descent), STORY_PEOPLE);
+const side = process.argv[2];
+if (side !== 'mothers' && side !== 'fathers') throw new Error('which lines: mothers or fathers?');
+const { lines, eve, steps, beyond } = trace(new Families(people, descent), STORY_PEOPLE, side);
+const years = side === 'fathers' ? [...known, ...DEEP_YEARS] : known;
+const name = side === 'fathers' ? 'fathers' : 'lines';
 
 // ---- Smooth, sort and write ----
 
@@ -47,14 +54,15 @@ const columns = [
   Uint8Array.from(spots, (s) => s[2]),
 ];
 const out = gzipSync(Buffer.concat(columns.map((a) => Buffer.from(a.buffer))), { level: 9 });
-writeFileSync(new URL('lines.bin', DATA), out);
+writeFileSync(new URL(`${name}.bin`, DATA), out);
 writeFileSync(
-  new URL('lines.json', DATA),
-  JSON.stringify({ version: 2, eve: eve.id, years, count: lines.length, samples: spots.length }),
+  new URL(`${name}.json`, DATA),
+  JSON.stringify({ version: 2, ...(eve.id ? { eve: eve.id } : { sketch: people.start }), years, count: lines.length, samples: spots.length }),
 );
 const left = (year: number) => lines.filter((l) => l.joins < year).length;
 console.log(
-  `lines.bin: ${lines.length} maternal lines, ${steps.toLocaleString('en-US')} mothers, ${spots.length.toLocaleString('en-US')} places, ` +
-    `${out.length.toLocaleString('en-US')} bytes. Eve was born about ${Math.round(-eve.born)} BC. ` +
+  `${name}.bin: ${lines.length} lines, ${steps.toLocaleString('en-US')} ${side}, ${spots.length.toLocaleString('en-US')} places, ` +
+    `${out.length.toLocaleString('en-US')} bytes. ${side === 'mothers' ? 'Eve' : 'Adam'} was born about ${Math.round(-eve.born)} BC` +
+    `${eve.id ? '' : ` (a sketch: ${beyond} lines are left where our people begin)`}. ` +
     `Lines left: ${[0, -10_000, -30_000, -50_000, -100_000, -140_000].map((y) => `${left(y)} in ${y}`).join(', ')}.`,
 );

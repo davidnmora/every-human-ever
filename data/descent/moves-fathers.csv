@@ -1,0 +1,66 @@
+from,to,start,end,share,low,high,basis
+west-africa,central-africa,-3500,,0.65,0.5,0.9,"Old paternal lines nearly erased, unlike maternal ones (fathers-africa.md); size ours"
+nile,east-africa,-3000,,0.28,0.17,0.4,E-M35 is 26 percent in Tanzania (fathers-africa.md)
+zambezi,south-africa,200,,0.93,0.78,0.98,"Local lines 5 percent of fathers, 29 of mothers (Naidoo 2010)"
+central-africa,zambezi,-200,,0.85,0.75,0.95,97-99 percent Bantu lines together with the next (Rowold 2014)
+east-africa,zambezi,-200,,0.85,0.75,0.95,As above
+arabia,nile,-23000,,0.05,0,0.15,T and older J: few; J and T are mostly Holocene (fathers-africa.md)
+near-east,nile,-23000,,0.03,0,0.1,As above
+arabia,nile,-5000,,0.2,0.12,0.4,J and T about 22 percent (fathers-africa.md)
+west-africa,north-africa,650,,0.04,0.01,0.1,Paternal against maternal share 0.22-0.72 (Bekada 2013)
+nile,north-africa,400,,0.05,0.02,0.13,As above
+zambezi,madagascar,900,,0.6,0.4,0.8,"71 percent African fathers, 42 percent mothers (Pierron 2017)"
+east-africa,madagascar,900,,0.18,0.05,0.35,As above
+near-east,europe-south,-6500,,0.55,0.35,0.9,"No bias at first, but hunter-gatherer men came back in the Middle Neolithic (Mathieson 2018); the two together, size ours"
+europe-south,europe-west,-5500,,0.6,0.35,0.9,As above
+europe-south,europe-east,-5500,,0.15,0.02,0.5,Steppe men had almost no farmer fathers (fathers-west-eurasia.md)
+europe-east,europe-west,-2900,,0.72,0.6,0.9,R1b-L11 is 72-74 percent of British and Spanish men; Papac 2021
+europe-west,europe-north,-2500,,0.65,0.4,0.92,Britain: over 90 percent of Bronze Age men (Olalde 2018)
+europe-east,europe-north,-2900,,0.5,0.3,0.7,"Corded Ware, men 1.2-2 times (fathers-west-eurasia.md)"
+europe-east,europe-south,-2500,,0.4,0.25,0.65,"Nearly all of Iberia's fathers, fewer in Italy and Greece (Olalde 2019)"
+north-africa,europe-south,-500,,0.03,0.01,0.06,5 percent (Bekada 2013)
+nile,arabia,-500,,0.09,0.03,0.2,Paternal against maternal share 0.7 (Bekada 2013)
+east-africa,arabia,700,,0.05,0.01,0.14,As above
+siberia,central-asia,-800,,0.5,0.35,0.75,Kazakhs 65-70 percent (Khussainova 2022)
+europe-east,central-asia,-3300,,0.62,0.4,0.85,R1a (fathers-west-eurasia.md); size ours
+iran,indus,-18000,,0.42,0.25,0.75,"J, G, L, R2; the origin of the last two is disputed"
+central-asia,indus,-2000,,0.38,0.2,0.55,R1a 35-50 percent of Pakistani men
+indus,india,-8000,,0.36,0.2,0.6,"J, L, G and R2 about 35 percent"
+indus,india,-1500,,0.3,0.15,0.45,R1a 13-28 percent
+southeast-mainland,india,-2500,,0.025,0.005,0.06,Not more East Asian fathers than mothers (fathers-asia-oceania.md)
+bengal,india,-2500,,0.05,0.01,0.12,As above
+china-north,china-south,-2000,,0.62,0.5,0.85,"Southern Han about 60 percent northern, or more (Wen 2004, seen second-hand)"
+korea,japan,-900,,0.61,0.5,0.68,"D1a2 and C1a1: 37 percent of 2,390 men (Sato 2014)"
+southeast-islands,new-guinea,-1500,,0.05,0.02,0.15,Fewer Asian fathers than mothers (fathers-asia-oceania.md)
+new-guinea,pacific,-500,,0.6,0.45,0.75,66 percent Melanesian (Kayser 2006)
+europe-south,mexico,1521,,0.65,0.5,0.8,Martinez-Cortes 2012
+west-africa,mexico,1530,,0.04,0.01,0.1,As above
+europe-south,central-america,1525,,0.6,0.4,0.8,"Panama 60, Ladinos 75 (fathers-americas.md)"
+west-africa,central-america,1530,,0.06,0.02,0.12,Panama 6 percent
+europe-south,antilles-spanish,1510,,0.9,0.75,0.99,"Cuba, Puerto Rico: no Indigenous lines, 79 and 85 percent European"
+west-africa,antilles-spanish,1520,,0.4,0.15,0.75,"20, 15 and 38 percent"
+central-africa,antilles-spanish,1520,,0.2,0.05,0.5,As above
+west-africa,antilles,1640,,0.94,0.6,0.99,"Haiti 77, Jamaica 67 percent (Simms 2012)"
+central-africa,antilles,1640,,0.85,0.4,0.97,As above
+europe-west,antilles,1640,,0.45,0.1,0.8,19-20 percent (Simms 2012)
+europe-south,andes,1535,,0.6,0.45,0.8,"Colombia 79-88, Ecuador 61, Bolivia 65, Peru 15-23"
+west-africa,andes,1560,,0.07,0.02,0.15,Colombia 5-16
+central-africa,andes,1560,,0.03,0.005,0.08,As above
+europe-south,venezuela,1560,,0.85,0.6,0.97,Almost no Indigenous lines in 13 towns
+west-africa,venezuela,1580,,0.25,0.08,0.6,"As above, and the Guianas"
+europe-south,brazil,1550,,0.8,0.55,0.97,Nunes 2025; Resque 2016
+central-africa,brazil,1570,,0.4,0.15,0.75,As above
+west-africa,brazil,1570,,0.25,0.08,0.6,As above
+europe-south,chile,1545,,0.9,0.75,0.97,Chile 8 percent Indigenous (n=978)
+west-africa,chile,1550,,0.02,0.002,0.05,As above
+europe-south,argentina,1560,,0.8,0.5,0.95,"Argentina 5 percent Indigenous, Uruguay 0-5"
+west-africa,argentina,1600,,0.04,0.005,0.1,As above
+west-africa,north-america,1650,,0.17,0.08,0.35,"African Americans 70 percent African by fathers, 93 by mothers"
+central-africa,north-america,1650,,0.05,0.02,0.12,As above
+europe-north,australia,1790,,0.975,0.93,0.99,44 percent of Aboriginal men have an Indigenous line (Nagle 2016)
+europe-north,new-zealand,1840,,0.82,0.7,0.92,40 percent of Maori men have a European line (Underhill 2001)
+india,south-africa,1860,,0.025,0.015,0.04,No more fathers than mothers (fathers-africa.md)
+europe-west,south-africa,1660,,0.07,0.04,0.12,Coloured men 38 percent European (Quintana-Murci 2010)
+east-africa,west-africa,-65000,,0.95,0.8,0.99,E is nearly all of West Africa's lines and arose further east 50-70 thousand years ago; size ours
+east-africa,central-africa,-65000,,0.75,0.6,0.97,As above
+nile,east-africa,-78000,-72000,0.78,0.6,0.98,"E and all lines outside Africa meet about 76 thousand years ago (Poznik 2016); where is not known, size ours"
