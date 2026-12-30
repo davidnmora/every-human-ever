@@ -61,7 +61,7 @@ Zoomed in, it is a normal family chart. Zoomed out, the links fade and only the 
 - Eve is "the most recent shared mother-line ancestor of everyone alive today", roughly 150,000 years ago.
 - She was not the first woman or the only one. People before and beside her appear as roots and neighbouring trunk.
 - Do not say everyone who ever lived descends from her. Everyone alive today does.
-- Y-chromosomal Adam probably lived 200,000 to 300,000 years ago. The two were not a couple.
+- Y-chromosomal Adam probably lived about 250,000 years ago; estimates range from 190,000 to 307,000. The two were not a couple.
 - Individuals are always labelled simulated.
 
 ## 6. Structure

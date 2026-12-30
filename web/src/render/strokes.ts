@@ -95,15 +95,17 @@ export type Stroke = { a: [number, number, number, number]; b: [number, number, 
 /** Many straight pieces of line, with round ends so that they join up. */
 export class Strokes {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  /** The pale inside of hollow lines: the same pieces again, a little thinner and nearer. */
+  private readonly core: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null;
 
-  /** Lines are round like a thread, unless they are flat. */
-  constructor(onTop = false, flat = false) {
+  /** Lines are round like a thread, unless they are flat. Hollow ones have two edges and a pale inside, where they are wide enough. */
+  constructor(onTop = false, flat = false, hollow = false) {
     const geometry = new THREE.InstancedBufferGeometry();
     // Along the piece (0 or 1), across it, and past its end.
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, -1, 0, 1, -1, 1, -1, 1, 1, 1, 1]), 3));
     geometry.setIndex([0, 2, 1, 1, 2, 3]);
     geometry.instanceCount = 0;
-    const material = new THREE.ShaderMaterial({
+    const material = (core: boolean) => new THREE.ShaderMaterial({
       uniforms: uniforms(),
       side: THREE.DoubleSide,
       // Solid all the same, but so it comes after the outlines of the map, which are not.
@@ -132,6 +134,10 @@ export class Strokes {
           float unit = uPixel * -view.z;
           float wanted = mix(aFrom.w, aTo.w, position.x) * uWidth;
           float r = max(wanted, uLeast * unit);
+          float front = 0.0;
+          ${core ? `// The edges are at least so many pixels wide.
+          front = r;
+          r = max(1e-9, r - max(1.15 * unit, 0.3 * r));` : ''}
           vec2 flow = b.xy / b.z - a.xy / a.z;
           flow = length(flow) > 1e-7 ? -normalize(flow) : vec2(0.0, 1.0);
           flow *= -sign(a.z);
@@ -146,6 +152,11 @@ export class Strokes {
           vSolid = clamp(0.45 + 0.55 * wanted / (uLeast * unit), 0.0, 1.0);
           vSolid *= mix(1.0 - 0.86 * uSingle, 1.0, aMark);
           gl_Position = projectionMatrix * view;
+          if (front > 0.0) {
+            // In front of its own edges, but not of lines that pass before it.
+            vec4 nearer = projectionMatrix * vec4(view.xy, view.z + front, 1.0);
+            gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+          }
           // Marked pieces come before the others, and keep their order among themselves.
           if (uSingle > 0.01) gl_Position.z = mix(gl_Position.z, -gl_Position.w, 0.5 * aMark);
         }
@@ -164,13 +175,19 @@ export class Strokes {
           float d = length(vec2(past, vAt.y));
           if (d > 1.0) discard;
           vec3 colour = vColour${flat ? '' : ' * (0.86 + 0.2 * sqrt(1.0 - vAt.y * vAt.y) + 0.06 * vAt.y)'};
-          gl_FragColor = vec4(mix(uGround, colour, uStrength * vSolid), 1.0);
+          gl_FragColor = vec4(mix(uGround, colour, uStrength * vSolid${core ? ' * 0.16' : ''}), 1.0);
         }
       `,
     });
-    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh = new THREE.Mesh(geometry, material(false));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = onTop ? 5 : 1;
+    if (hollow) {
+      this.core = new THREE.Mesh(geometry, material(true));
+      this.core.frustumCulled = false;
+      this.core.renderOrder = this.mesh.renderOrder + 0.5;
+      this.mesh.add(this.core);
+    }
   }
 
   set(strokes: Stroke[]) {
@@ -192,5 +209,6 @@ export class Strokes {
 
   frame(frame: Frame) {
     apply(this.mesh, frame);
+    if (this.core) apply(this.core, frame);
   }
 }

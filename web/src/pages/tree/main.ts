@@ -22,7 +22,7 @@ const PACE = { early: 5, maps: 2.6 };
 /** The fewest years in view. */
 const SHORTEST = 200;
 /** Where the picture ends. The tree starts later; what is below it is a sketch that leads to Adam. */
-const FLOOR = -300_000;
+const FLOOR = -310_000;
 /** As on the hexagon map: 0 always fills the space, 0.5 would show its growth at full strength. */
 const GROWTH = 0.12;
 const TILT = { side: innerWidth < innerHeight ? 0.45 : 0.34, above: Math.PI / 2, least: 0.06 };

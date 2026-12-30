@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { ADAM_BORN } from './adam.ts';
+import { ADAM_BORN, ADAM_SPOT } from './adam.ts';
 import { Families, HISTORY } from './families.ts';
 import { descent, families, lines, people, population, read, region, some } from './fixtures.ts';
 import { parseLines } from './lines.ts';
-import { same } from './people.ts';
+import { same, type Id } from './people.ts';
+import { JOAO, PRIYANKA, ROSA } from '../pages/family/people.ts';
 
 const url = new URL('../../public/data/fathers.bin', import.meta.url);
 const paternal = parseLines(read('fathers.json'), new Uint8Array(gunzipSync(readFileSync(url))).buffer);
@@ -71,4 +72,29 @@ test('a few lines left Africa, and all lead to Adam, before our people begin', (
 test('paternal lines narrow far more than maternal ones in the last 10,000 years', () => {
   const left = (joins: Float32Array) => joins.filter((year) => year < -10_000).length;
   assert.ok(left(paternal.joins) < left(lines.joins) / 3);
+});
+
+test('Adam stands where the paternal lines end', () => {
+  const end = paternal.first[1] - 1;
+  assert.ok(Math.hypot(paternal.x[end] - ADAM_SPOT[0], paternal.y[end] - ADAM_SPOT[1]) < 0.05);
+});
+
+test('Rosa’s and João’s paternal lines lead to Europe, and all three meet soon after people left Africa, as the story says', () => {
+  const [hers, rosas, joaos] = [PRIYANKA, ROSA, JOAO].map((id) => families.fatherLine(id));
+  const born = (id: Id) => people.person(id).born;
+  for (const line of [rosas, joaos]) {
+    const first = line.find((id) => !american(id.c))!;
+    assert.equal(continent(first.c), 'Europe');
+    assert.ok(born(first) > 1550 && born(first) < 1950);
+  }
+  assert.ok(hers.filter((id) => born(id) > -5000).every((id) => continent(id.c) === 'Asia'));
+  const met = hers.find((p) => [rosas, joaos].every((line) => line.some((q) => same(p, q))))!;
+  assert.ok(born(met) < -45_000 && born(met) > -62_000);
+  assert.notEqual(continent(met.c), 'Africa');
+});
+
+test('the narrowing falls between 1000 and 5000 BC, and only among paternal lines', () => {
+  const left = (joins: Float32Array, year: number) => joins.filter((y) => y < year).length;
+  assert.ok(left(paternal.joins, -5000) < left(paternal.joins, -1000) / 10);
+  assert.ok(left(lines.joins, -5000) > left(lines.joins, -1000) * 0.8);
 });

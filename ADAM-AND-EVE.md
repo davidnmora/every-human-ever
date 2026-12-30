@@ -221,3 +221,26 @@ How the model works, its results and its misses are in `data/LINEAGE-TARGETS.md`
 - **For phase 7:** `fathers.bin` (0.6 MB) can be read with `parseLines`. Its people and hexagons are those of `lines.bin`, but in another order. `families.fatherLine(id)` gives one person's line. Lines cross from the Americas to Siberia as the mothers' do (`northward`).
 - **For phase 7:** mothers and fathers of today are as before, but Rosa's father line leaves the Americas in 1709 and João's in 1895. If another way suits the story better, pick other people; do not pick another draw for it.
 - Not changed: the mothers' generation is still 28 years, the fathers' comes to about 31.
+
+### Phase 7, done 2026-12-29
+
+**The steps.** 37 instead of 33: `fathers`, `oceans`, `sides` and `narrowing` are new, `adam`, `couple`, `end` and `tree` rewritten. Steps 1 to 30 are as in the table of phase 4.
+
+| # | Step | Carries over |
+|---|---|---|
+| 31 | `fathers` | Eve goes from the village back above the map; her tree sinks into it; Priyanka and her maternal line, beside which the paternal one grows |
+| 32 | `oceans` | Priyanka's two lines, the map; Rosa's and João's grow |
+| 33 | `sides` | Rosa, João and their lines; everyone's maternal lines come back, and the paternal ones take their place |
+| 34 | `narrowing` | the same paternal lines, further back, with a count of both kinds |
+| 35 | `adam` | the paternal lines; Eve, above the map |
+| 36 | `couple` | Adam |
+| 37 | `end` | Adam; then the picture of step 2, with both trees |
+
+- **Solid and hollow:** maternal lines are solid, paternal ones have two edges and a pale inside (`hollow` in `Strokes`). Below about 3 pixels there is no room for it, so there the words say which lines are shown. Where both start from one person, the paternal one is drawn 6 pixels to the side.
+- **What the model shows:** in 1500, 118 of the Americas' 1,060 paternal lines were there, and 490 of the maternal ones. From 1000 to 5000 BC, paternal lines go from 7,906 to 531, maternal ones from 8,057 to 6,945. The three people meet 53,000 BC in the Near East. All numbers in the words come from the data.
+- **Rosa's paternal line is not typical** of Peru, where about 1 in 5 is European. Her step says so. The draw was not changed for it.
+- **Adam** stands where the simulated paternal lines end, in East Africa (`ADAM_SPOT`, tested), not in the middle of Africa as before. The words say that nobody knows where.
+- **Loading:** `fathers.bin` is fetched from step `climb` on; the story waits at `fathers` if it is not there yet. Exploring still shows maternal lines only.
+- **The opening** promises both trees, but only Eve's is drawn there ("Eve's comes first"), so that the page does not start with another 0.6 MB.
+- In the last picture the two trunks stand almost in the same place in Africa, so Eve's covers most of Adam's below her.
+- Checked on desktop and as an emulated phone with the processor slowed four times: no step starts with a cut, 60 frames a second in headless Chrome on the Mac. No real phone was tried.

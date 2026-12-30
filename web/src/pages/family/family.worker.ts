@@ -18,6 +18,8 @@ export type Question =
   | { ask: 'meet'; id: Id; root: Id }
   /** Eve's own family: her mother, and her daughters on the maternal lines of some people. */
   | { ask: 'eve'; eve: Id; from: Id[] }
+  /** The paternal lines of some people. */
+  | { ask: 'fathers'; ids: Id[] }
   /** Which of some people are women. */
   | { ask: 'women'; ids: Id[] };
 export type Answer =
@@ -27,6 +29,7 @@ export type Answer =
   | { got: 'children'; root: Id; children: Someone[]; partner: Someone | null; shared: boolean[] }
   | { got: 'meet'; root: Id; id: Id; line: Someone[]; places: [number, number][]; at: number; ofRoot: number }
   | { got: 'eve'; root: Id; mother: Someone | null; daughters: Someone[] }
+  | { got: 'fathers'; root: Id; lines: { line: Someone[]; places: [number, number][] }[] }
   | { got: 'women'; root: Id; women: boolean[] };
 
 let families: Families;
@@ -38,7 +41,7 @@ const say = (answer: Answer) => postMessage(answer);
 /** Lets newer questions in. */
 const pause = () => new Promise((done) => setTimeout(done));
 
-/** The route of a line on the map: where it was every 1,000 years, smoothed as in scripts/lines.ts. */
+/** The route of a maternal or paternal line on the map: where it was every 1,000 years, smoothed as in scripts/lines.ts. */
 function route(line: Someone[]): [number, number][] {
   const spots: [number, number][] = [places.spot(line[0].c, line[0].across, line[0].below, line[0].born)];
   const years = [line[0].born];
@@ -131,6 +134,9 @@ addEventListener('message', ({ data }: MessageEvent<Start | Question>) => {
       return know(line[line.findIndex((p) => same(p, data.eve)) - 1]);
     });
     say({ got: 'eve', root: data.eve, mother: mother && know(mother), daughters });
+  } else if (data.ask === 'fathers') {
+    const lines = data.ids.map((id) => families.fatherLine(id).map(know));
+    say({ got: 'fathers', root: data.ids[0], lines: lines.map((line) => ({ line, places: route(line) })) });
   } else if (data.ask === 'women') {
     say({ got: 'women', root: data.ids[0], women: data.ids.map((id) => families.isFemale(id)) });
   } else {

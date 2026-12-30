@@ -246,7 +246,7 @@ At the narrowest there were up to 17 women with descendants in the maternal line
 - **Mothers and fathers from different continents:** Mexico (89 percent of maternal lines Indigenous, about 31 of paternal), Argentina (68 and 5), Madagascar (50 and 21 Asian), Polynesia (88 and 29 Asian). Rosa and João are from two such places. In our draw Rosa's paternal line is in southern Europe before 1709 and João's in western Europe before 1895; both go back to eastern Europe, where they meet about 28,500 BC. Priyanka's comes to Pakistan from Iran about 9200 BC, and meets theirs in the Near East about 53,000 BC.
 - **Say it plainly:** in the Americas this gap comes from conquest and slavery. European men had children with Indigenous and African women, often by force, while Indigenous and African men died or were kept from having families.
 - **Do not name anyone.** The lineage often tied to Genghis Khan is probably older than he is: 2,600 years (2,000 to 3,200), and spread by Mongolic speakers in general (Wei 2018).
-- **"Adam" is a date for a tree, not a first man.** 254,000 years ago, 190,000 to 307,000. He is older than Eve here; nobody knows where he lived. The band in `web/src/model/adam.ts` (298,000 to 198,000 BC) is a rounder one and should become 305,000 to 188,000 BC, which also covers the date without A00.
+- **"Adam" is a date for a tree, not a first man.** 254,000 years ago, 190,000 to 307,000. He is older than Eve here; nobody knows where he lived. The band in `web/src/model/adam.ts` is 305,000 to 188,000 BC, which also covers the date without A00.
 
 ## How sure is this?
 

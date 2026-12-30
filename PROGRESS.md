@@ -1,8 +1,8 @@
 # Progress
 
-**Next:** phase 7 of `ADAM-AND-EVE.md` (Adam in the story); start from "For the story" in `data/LINEAGE-TARGETS.md`. The lines are in `fathers.json` and `fathers.bin`, which the site does not load yet. Phases 1 to 6 are done; their results, and the table of steps, are at the end of that file. After Adam's tree: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
+**Next:** David looks at Adam's tree in the story and picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `ADAM-AND-EVE.md` and `LINEAGES.md` are carried out in full; the results of each phase, and the table of steps, are at the end of `ADAM-AND-EVE.md`.
 
-Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..33`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
+Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..37`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
 
 ## Done
 - 2026-12-28: data, genetics and code-reuse research; plan written.
@@ -28,6 +28,7 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - 2026-12-29, phase 4 of `ADAM-AND-EVE.md`: the story opens and ends with Eve, Adam and the whole tree by night; merging is shown on the real lines (`web/src/pages/family/neighbours.ts`); every step carries something over from the one before. 33 steps.
 - 2026-12-29, phase 5 of `ADAM-AND-EVE.md`: research on paternal lines (`data/lineage-research/fathers-*.md`) and 80 targets (`data/descent/targets-fathers.csv`), 19 of them kept out of the fitting. Nothing on the site changed.
 - 2026-12-29, phase 6 of `ADAM-AND-EVE.md`: paternal lines are simulated (`data/descent/moves-fathers.csv`, `clans.csv`, `families.ts`), compared with 80 targets, and saved in `fathers.bin`. Maternal lines are unchanged. In the family tree many distant fathers are now other people.
+- 2026-12-29, phase 7 of `ADAM-AND-EVE.md`: paternal lines are in the story (steps `fathers` to `end`), hollow beside the solid maternal ones, with their narrowing about 5000 BC and the gap in the Americas; the last picture shows both trees. 37 steps.
 
 ## Decisions
 - Step numbers in the entries below are those of the time they were written. The steps as they are now are in the table in `ADAM-AND-EVE.md`, phase 4.
@@ -46,7 +47,8 @@ Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a ye
 - Family story, steps 26-29: a small made-up village (12 couples, 10 generations), labelled as such and not part of the simulated world. Its seed was picked so that one mother line is left exactly at the end, two of Eve's daughters carry it, a neighbour with only sons is still everyone's ancestor, and each first woman is an ancestor of all or of nobody. `cast` checks this and `village.test.ts` guards it. Ordinary random villages take longer to come down to one thread.
 - Family story, step 31 (David asked why Adam's partner is not Eve): a close-up of Adam's family, a sketch: his line through sons goes on, hers through daughters ends. The words say "most likely", because she could also be on Eve's own mother line.
 - Family story: the science is in the small grey notes, where each claim comes up: what mitochondrial DNA is (step 6), the clock (16), why Africa (25), the Y chromosome (30). "About" has it in full. On phones a note has room for three lines.
-- Family story, step 30: Adam's line is a dashed sketch, because he lived before our simulated people begin (150,000 BC). His dot is in the middle of Africa and labelled "somewhere"; the band shows 200,000-300,000 years ago. Constants are in `ADAM_BORN` in `story.ts`.
+- Family story, step `adam`: the paternal lines are simulated back to 150,000 BC, and a dashed sketch from there to Adam. He stands where the lines end and is labelled "somewhere in Africa"; the band shows 190,000-307,000 years ago. Constants are in `web/src/model/adam.ts`.
+- Family story: maternal lines are solid, paternal ones hollow, because colour already stands for the continent.
 - Family story: Priyanka, Rosa and João are real simulated people, each the one who stands for a hexagon in `lines.bin`, so their lines are among everyone's. All numbers in the text come from the data.
 - Family story: how trees become lines is said outright: a tree doubles, it cannot double forever, so keep one maternal line per person, two lines meet, then one line per hexagon. The end is a close-up of Eve drawn like the first picture of Priyanka, with the two daughters through whom everyone descends.
 - David's feedback on the story: no headlines; each step is a short, crisp paragraph with the key words in bold. The stranger has a step of their own that says who they are and why they are there (to test the claim on two people).

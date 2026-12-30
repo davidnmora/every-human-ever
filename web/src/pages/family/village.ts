@@ -53,14 +53,14 @@ export class VillagePicture {
 
   /** One unit is the height of the room; `place` is where that stands in the scene, `line` a pixel. */
   draw(shot: Shot | null, aspect: number, height: number, place: Omit<Frame, 'strength' | 'width' | 'least'>, line: number, away: number) {
-    const shown = shot ? shot.adam > 0 ? smooth(0.6, 1, shot.village) : shot.village > 0 ? 1 : 0 : 0;
+    const shown = shot ? shot.back > 0 ? smooth(0.6, 1, shot.village) : shot.village > 0 ? 1 : 0 : 0;
     const frame: Frame = { ...place, strength: shown, width: line * Math.min(1, place.scale * away), least: 0.8 };
     if (shot && shown > 0) this.build(shot, aspect, height);
     this.strokes.frame(frame);
     this.dots.frame(frame);
   }
 
-  private build({ village: come, rows, sons, tally, adam }: Shot, aspect: number, height: number) {
+  private build({ village: come, rows, sons, tally, back }: Shot, aspect: number, height: number) {
     const { village, cast, last } = this;
     const width = Math.min(aspect * 0.94, 1.7);
     const step = width / COUPLES;
@@ -124,7 +124,7 @@ export class VillagePicture {
             });
           }
           // On the way out of the village she goes to her place above the map; see `drawFirst` in main.ts.
-          if (adam > 0 && !r && female && slot === cast.eve) continue;
+          if (back > 0 && !r && female && slot === cast.eve) continue;
           if (grown > 0.85) list.push({ at: [px, -py, 0], colour, female, size: radius, pale });
         }
       }

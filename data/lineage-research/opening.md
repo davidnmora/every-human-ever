@@ -47,6 +47,13 @@ Not opened (blocked or failed): Mitomap figures, Ian Logan's site, the Wohns pre
 
 "Entire family tree from all 8.2 billion" also misleads: it shows about 8,300 simulated mother lines, and only mothers.
 
+**The paternal tree, checked 29 December 2026 for phase 7 (two searches, summaries only, no page opened).** The opening now speaks of both trees, so earlier paternal drawings count too:
+- [FamilyTreeDNA Globetrekker](https://dna-explained.com/2023/08/04/globetrekker-a-new-feature-for-big-y-customers-from-familytreedna/): animated routes on a map from Adam to today, about 48,000 paths, for customers. The nearest to ours.
+- [FamilyTreeDNA migration maps](https://help.familytreedna.com/hc/en-us/articles/360004593936): main branches on a map.
+- [Universal Y-SNP Database](https://pmc.ncbi.nlm.nih.gov/articles/PMC12229683): over 6,600 men, map and tree of their groups.
+
+None turned up that starts from everyone alive in proportion to population. So "As far as we can find, nobody has drawn them like this before" stands for both, as a statement about our search (medium confidence).
+
 Suggested wordings, narrowest first:
 1. "Here is mitochondrial Eve's family tree as it might look, traced through mothers from everyone alive today back to her: a simulation, with one line for every million of us."
 2. "Imagine all 8.3 billion of us following our mothers, and their mothers, back to one woman; this simulation draws one line for every million people."

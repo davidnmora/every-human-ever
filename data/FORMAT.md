@@ -167,7 +167,8 @@ Lines are straight between their places on the page's axis, on which years get c
 The paternal lines of the same people, from the same hexagons, in the same form as `lines.json` and `lines.bin` (write them with
 `node web/scripts/lines.ts fathers`). Two differences: there is no `eve`, and `sketch` is the year before which nothing is
 simulated. The few lines left by then join at dates known from today's Y chromosomes (`web/src/model/adam.ts`), and `years` goes on to
-252,000 BC. The first line ends in Adam. The site does not load these files yet.
+252,000 BC. The first line ends in Adam, at `ADAM_SPOT` (`web/src/model/adam.ts`).
+The family page loads both files only when the story gets near them, from the step `climb` on. It draws what is before `sketch` dashed.
 
 ## How parents are worked out
 

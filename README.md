@@ -4,13 +4,13 @@ Everyone who has ever lived, in one zoomable picture. Three pages are live:
 
 - the [hexagon map](https://davidnmora.github.io/every-human-ever/): the world's population from 10,000 BC to 2100, one hexagon per million people;
 - the [map tree](https://davidnmora.github.io/every-human-ever/tree/): those maps stacked through time, from Adam and Eve and one trunk in Africa to today's crown; cut it at any year to see that year's map;
-- the [family tree](https://davidnmora.github.io/every-human-ever/family/): a guided story that opens with Eve and her whole tree by night, goes down to one (simulated) woman in India, and climbs back through her family tree, two strangers in Peru and Brazil and everyone's maternal lines, to "Mitochondrial Eve", what became of the women beside her, and "Adam"; then explore it freely.
+- the [family tree](https://davidnmora.github.io/every-human-ever/family/): a guided story that opens with Eve and her whole tree by night, goes down to one (simulated) woman in India, and climbs back through her family tree, two strangers in Peru and Brazil and everyone's maternal lines, to "Mitochondrial Eve" and what became of the women beside her, then up everyone's paternal lines to "Adam"; then explore it freely.
 
 More:
 
 - [PLAN.md](PLAN.md): the design. [PROGRESS.md](PROGRESS.md): where things stand. [data/FORMAT.md](data/FORMAT.md): the exported files.
 - [data/LINEAGE-TARGETS.md](data/LINEAGE-TARGETS.md): how who descends from whom was modelled and how well it fits what is known. [data/lineage-research/](data/lineage-research/README.md): the sources.
-- Drawing choices worth knowing: on the family page years get closer together going up, and the way from Siberia to the Americas, really a short one over the Bering Strait, sweeps along the top because the map puts its two sides at opposite edges.
+- Drawing choices worth knowing: maternal lines are solid and paternal ones hollow; on the family page years get closer together going up, and the way from Siberia to the Americas, really a short one over the Bering Strait, sweeps along the top because the map puts its two sides at opposite edges.
 - `make dev` runs the site (first `npm install` in `web/`). `make data` rebuilds the data (about a minute and a half; needs Python 3.12 and Node).
 - Every push to `main` deploys.
 

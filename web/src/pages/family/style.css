@@ -85,6 +85,7 @@ body:not(.story) #to-view { bottom: 210px; }
 #tale .key b { flex-basis: 100%; font-weight: 400; }
 #tale .key span { display: flex; align-items: center; gap: 6px; }
 #tale .key i { height: 20px; clip-path: none; background: var(--ink); }
+#tale .key i.hollow { min-width: 5px; background: none; border: solid var(--ink); border-width: 0 1.5px; }
 #tale .left { margin-top: 14px; font-variant-numeric: tabular-nums; }
 #tale .left strong { font-size: 1.35em; font-weight: 740; font-stretch: 112%; letter-spacing: -0.02em; }
 #story { position: fixed; z-index: 1; left: var(--edge); bottom: max(26px, env(safe-area-inset-bottom)); width: clamp(290px, 28vw, 410px); }
