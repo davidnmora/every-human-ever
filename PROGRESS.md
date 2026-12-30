@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
+**Next:** phase 1 of `ADAM-AND-EVE.md` (David's review of the family story: camera, figures, the million, a new opening, then Adam's tree). After it: David picks the lead page, then phases 8-9 of `PLAN.md` (recording mode). `LINEAGES.md` is carried out in full.
 
 Live: https://davidnmora.github.io/every-human-ever/ (`#year=1900` opens at a year, `#map=earth` in Equal Earth) and https://davidnmora.github.io/every-human-ever/tree/ (`#year=`, `#span=` years in view, `#view=above`) and https://davidnmora.github.io/every-human-ever/family/ (the story; `#step=1..31`. Exploring: `#person=region.period.number`, `#view=overlap` or `eve`)
 

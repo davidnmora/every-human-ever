@@ -1,0 +1,123 @@
+# Directive: one continuous picture, real figures, and Adam's tree
+
+Written 2026-12-29 for fresh sessions. Read `PROGRESS.md` first, then this. It follows David's review of the 31-step story on `/family/`. One phase per context window. Each ends with a commit, a deploy and an updated `PROGRESS.md`.
+
+## What David asked for
+
+1. **No wrapping around the map's edge.** Lines from Siberia to the Americas simply bend across the picture.
+2. **A proper opening.** Religious texts say we all descend from one woman; science found a real Eve, and a real Adam; today we draw their entire family tree, with some surprises.
+3. **Show the million.** Step 17 (`sample`) claims a million people and shows about a thousand dots, and Priyanka's black dot is unexplained. Zoom right in to Priyanka as a simple 3D figure among a million others, then out until they become the colour of the hexagon.
+4. **Object permanence.** Every step keeps something on screen that carries over into the next. Step 18 (`merging`) breaks this: it swaps in a separate diagram.
+5. **Free hands.** Drag and pan as much as you like, at any time. The next step starts from wherever you left the view.
+6. **Zoom out for real.** Do not squeeze the lines to fit more years in. Make them somewhat shorter overall, then move the camera back to reveal more above. A blend is fine if needed.
+7. **"Why Africa?"** in the note of step 25 (`eve`) answers a question nobody on that step has asked.
+8. **People, not dots.** Simple human figures for women and men, everywhere in the piece.
+9. **Adam's tree is built too:** everyone's paternal lines, not just the dashed sketch. (Decided 2026-12-29, when asked.)
+
+## Principles for every step
+
+- Name what carries over from the step before and into the step after: a figure, a line, or the map. If nothing does, redesign the step. Keep this as a column in the table of steps below.
+- One scene and one camera. Nothing is drawn in screen space over an emptied scene, except words and keys.
+- A number in the words must be true of the picture. "A million" means a million are there.
+- The words never refer to something the reader has not met yet.
+
+## Phase 1. Camera and lines (items 1, 5, 6)
+
+**Remove the wrapping.** Take out `AROUND`, `Round`, `roundOf`, `apart`, `cutAt` and the wrapping in `between` and `smoothed` (`web/src/model/lines.ts`), and their uses: `overEdge`, `routeOf` and `onRoute` in `web/src/pages/family/main.ts`, `family.worker.ts`, `web/scripts/trace.ts` and `lines.ts`, `story.test.ts`. Rebuild `lines.bin`.
+- On our map, the Americas are far left and Siberia far right, so the lines must cross the picture. Going back in time they should sweep over in one calm curve along the **northern edge** of the map, so nobody reads it as a trip through Europe or Africa. Spread the crossing over several thousand years, not one 1,000-year step.
+- Three people's own lines and the world's lines must take the same way.
+- Rewrite what describes the wrap: steps `strait` and `bridge`, "About", `README.md`, `data/FORMAT.md`. Say plainly that the real way was short, over the Bering Strait, and only looks long because this map puts its two sides at opposite edges.
+
+**Zoom for real.** Now every step sets `span` (years in view) and the height of a year is `1 / span`, while the map keeps its size. So lines get squashed. From 500 to 150,000 years is a factor of 300, so a true zoom on an even time axis would shrink the map to a speck.
+- Try first: **a fixed, stretched time axis**, such as `height = ln(1 + years ago / a)`. With `a` = 300, the steps from 1480 to Eve need a zoom of about 6 instead of 300. Lines then keep their length and shape for good, and the camera does all the moving.
+- If the map gets too small, blend: let the axis compress by at most 2x on the way, and keep the map at least about a third of the picture's width.
+- The first steps, from Priyanka to her tree of ancestors, cover about 100 to 800 years. They may keep an even axis of their own, handing over at `line`. The lines are not to jump there.
+- Apply the axis in one place: `stand()` in `web/src/render/strokes.ts` and one function in the model for `heightOf`. **Trap:** pieces of line are straight between their ends, so on the new axis a joining line must be placed by height and not by year (`placeAt`, `onLine`, `onRoute`), or lines will miss each other where they merge.
+- The ruler must make the stretching obvious, with uneven round years, and one step must say it once: "higher up, the same distance is more years."
+- Compare both with screenshots of `cousins`, `everyone`, `apart` and `climb` before settling. Write the choice down here.
+
+**Free hands in the story.** Today `pointermove` returns at once if there is a story.
+- Split `Shot` into **camera** (place, height, distance, turn, tilt) and **content** (all else). Touching the picture hands the camera to the reader; the content carries on to its end.
+- Drag pans. Shift-drag or right-drag turns. Pinch or ctrl-wheel zooms at the pointer; two fingers also turn. The plain wheel still turns the page.
+- Next, back and the beads blend from the view as it is now to the next step's shot. A turned view goes back the shorter way.
+- Limits only so that the scene cannot be lost. A small "Back to the view" button appears once the reader has moved.
+- The same gestures work in exploring, where drag now turns or zooms.
+
+**Done when:** no line leaves the picture; from `alone` to `climb` lines keep their length, or shrink by at most 2x; every step can be dragged, also in mid-move, and Next goes on smoothly from there; frame rate measured on the heaviest steps (`everyone` to `climb`).
+
+## Phase 2. Figures (item 8)
+
+- Two simple 3D figures, a woman and a man, in one friendly, plain style: head and body, no faces. Tell them apart by more than colour, and without leaning on a dress alone. Made in code, small enough to draw thousands of times.
+- They replace `Dots` in `web/src/render/strokes.ts` everywhere: Priyanka, her family and ancestors, Rosa, João, Eve, Adam, their children, the village, the ends of lines. `Dots` already knows who is `female`.
+- Sizes: full 3D when large, a flat silhouette when small, and below about 6 pixels a simple mark, because nothing can be recognised there. The change must not show. The doubling tree has up to 17,000 ancestors (5,000 on phones), so test it there.
+- The three people need to be recognisable each time: their hexagon's outline, name and place, and perhaps a colour or a detail of their own.
+- Clicking and hovering keep working with the new shapes (`personAt`).
+
+**Done when:** no person in the piece is a dot at a size where a figure would be readable, on desktop and on the emulated phone.
+
+## Phase 3. The million (item 3)
+
+- A million people on a six-sided grid in the hexagon: 577 rings around the middle give 1,000,519 places, so leave 519 out at the corners and it is **exactly a million**. Priyanka is in the middle.
+- Zoom: from her figure at full height out to the whole hexagon, about a factor of 1,000, on the same camera.
+- Drawing: only the few thousand figures nearest the camera are real ones. All others come from a shader on the hexagon that works out the grid point under each pixel, draws the silhouette, and fades to the average colour once a person is smaller than about 2 pixels. Choose the colours of figures and ground so that their average **is** the hexagon's colour; then the end of the zoom is the map itself, with no cross-fade.
+- Women and men about half each, placed by a fixed hash. Positions relative to the hexagon, or the numbers get too coarse at this zoom.
+- The words count as it goes: her, a hundred, ten thousand, a million.
+- The words must state the link: these are the million people Priyanka stands for; she is the one we picked, and hers is the one line we draw.
+
+**Done when:** a slow recording from figure to map shows no pop, no shimmer and no change of colour at the end, on desktop and on the emulated phone.
+
+## Phase 4. The story (items 2, 4, 7)
+
+**New opening, two steps.** Drafts; keep David's voice:
+
+> 1. Sacred texts of **Judaism, Christianity and Islam** tell of one woman and one man from whom we all descend. Amazingly, science has since found **a real-life Eve**: a woman everyone alive descends from, mother by mother. And **a real-life Adam**, through fathers.
+>
+> 2. Today, for what we believe is **the first time ever**, let's draw Eve's entire family tree, from the **8.2 billion people** alive today back to her. There will be some surprises.
+
+- Step 2 says "Adam's and Eve's" only once phase 7 is live.
+- Check before publishing: the texts and how each puts it; that the number matches the one used in the other steps. Search for earlier drawings of such a tree. If "the first time ever" cannot be backed up, narrow it to what can, and record what was found in `data/lineage-research/`.
+- Notes must add, briefly: nobody found her remains, her existence follows from DNA; she and Adam were not a couple and not the first people; "entire" means one line for every million people.
+- Picture: her figure, then his, high up in the dark; then the lines run down from Eve, spreading, to the map of everyone today; then in to one figure, Priyanka. The end of the story returns to the same picture.
+- Later steps now need new words, as they reveal Eve for the first time: `hexagon`, `grandmother`, `parents`.
+
+**Merging without the sketch.** Delete `MergingPicture`. Tell it on the picture already there: `cousins` ends with the three lines meeting. Stay on it, and count at the joints: 1 line, 2 lines, 3 lines, thicker each time. Then a few of the neighbours' real lines appear and merge as well.
+
+**New order there:** `cousins` → `merging` (same picture) → `sample` (down Priyanka's line into her hexagon, to her figure, and out through the million) → `everyone` (the camera keeps pulling back, and every hexagon grows its line).
+
+**"Why Africa?"** Move the reason to where Africa first matters, the step `africa`, in the main words: the oldest branches of the maternal tree are found among people there. At `eve`, say where she lived in the main words and keep only the note about the smaller branch.
+
+**Then check all steps** against the principles, above all these joints: `sized` → `hexagon`, `grandmother` → `parents`, `line` → `rosa`, `eve` → `beside` (Eve's own figure should become the Eve of the village), `tally` → `adam` → `couple`. Write the table of steps here with its carry-over column. Fewer steps are welcome.
+
+**Done when:** the table has no gaps; a recording of the whole story has no cut; every step is looked at on desktop and on the emulated phone; words follow the wording rules in `PLAN.md`.
+
+## Phase 5. Adam: research and targets (item 9)
+
+As in phase 1 of `LINEAGES.md`: `data/lineage-research/` for facts and sources, and the table in `data/LINEAGE-TARGETS.md` gets a part for fathers. Check every number at its source; those below are from memory.
+
+- **The tree:** date of Adam (studies range widely; `web/src/model/adam.ts` uses 252,000 BC, with a band from 298,000 to 198,000 BC), the oldest branches A00 and A0, the exit from Africa (C, D, F), and where his line may have been.
+- **Where fathers differ from mothers:** the collapse in the number of paternal lines about 5,000 to 7,000 years ago; steppe migrations into Europe and South Asia; the Bantu expansion; Han expansion to the south; the Americas after 1492, where the paternal lines are far more European than the maternal ones; the few very large recent lineages, such as the one linked to the Mongol empire, with how contested they are.
+- **Today's mix** of paternal lines by country or region, and typical dates at which two men's lines meet.
+- Women have no Y chromosome, but every woman has a father and so a paternal line. Settle the words for this early: "paternal line", for everyone.
+
+**Done when:** each target has a value, a range, a source and a confidence.
+
+## Phase 6. Adam: model and rebuild
+
+- `descent.json` already has a separate `fathers` table (from the factor for fathers in `data/descent/moves.csv`). It has never been tested against anything: only the maternal side was fitted.
+- New needs: fathers merge faster than mothers (fewer men have most of the children, and the collapse above), with its own setting per period. Check what a change of father does to the rest: Priyanka's family tree, `doubling` and `folding` use fathers too, and the maternal lines must stay **exactly** as they are.
+- The simulated people begin after Adam's likely date. Decide how to go back far enough: extend them, or let the last few lines run on beyond them in a way that is openly marked as a sketch.
+- Trace paternal lines for the same person of every hexagon into their own file. `lines.bin` is 0.8 MB; load Adam's only when the story gets near it.
+- `targets.ts` covers both sides; main targets are guarded in the tests. Keep some targets **out of the fitting** and report on them separately, which the maternal side lacks.
+
+**Done when:** targets are printed beside results, misses are written down, and maternal results are unchanged.
+
+## Phase 7. Adam in the story
+
+- The same map, axis, camera and figures. From the same hexagons and people, the maternal lines fade as the paternal ones grow, in a way that tells the two apart without relying on colour, which stands for the continent.
+- Let Priyanka, Rosa and João lead again. Paternal lines should bring the surprises: people whose mothers' and fathers' lines lead to different continents, and the sudden narrowing about 5,000 to 7,000 years ago. Use what the model really shows.
+- `adam` and `couple` are rewritten around the real lines. The opening now promises both, and the end shows both trees at once, with Eve and Adam where each lived.
+- "About", `README.md`, `data/FORMAT.md` and phones. Move the finished directives' results into `PROGRESS.md`.
+
+## Decisions and results
+
+(Add here as phases finish.)
